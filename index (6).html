@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablero PTAFI 3.0 – Cierre del Momento III</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{
+  --azul:#0B3C6B; --azul2:#14568F; --azul3:#2E86C1; --azul4:#5DADE2;
+  --acento:#F2A104; --ok:#1E8449; --warn:#D68910; --bad:#C0392B;
+  --bg:#F4F7FB; --card:#FFFFFF; --line:#DCE4EE; --txt:#1B2733; --muted:#5C6B7A;
+  --sombra:0 2px 10px rgba(11,60,107,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
+  background:var(--bg); color:var(--txt); font-size:14px; line-height:1.45;
+}
+/* ---------- ESTRUCTURA ---------- */
+.app{display:flex; min-height:100vh}
+#sidebar{
+  width:262px; flex:0 0 262px; background:var(--azul); color:#fff;
+  display:flex; flex-direction:column; position:fixed; top:0; bottom:0; left:0; z-index:60;
+  overflow-y:auto;
+}
+#sidebar .brand{padding:18px 16px 12px; border-bottom:1px solid rgba(255,255,255,.15)}
+#sidebar .brand h2{font-size:13px; margin:0 0 6px; letter-spacing:.4px; line-height:1.3; text-transform:uppercase}
+#sidebar .brand p{font-size:11px; margin:0; color:#BFD6EA; line-height:1.35}
+#nav{padding:10px 8px; flex:1}
+#nav button{
+  display:block; width:100%; text-align:left; background:transparent; border:0; color:#D7E6F3;
+  padding:9px 12px; border-radius:8px; font-size:13px; cursor:pointer; margin-bottom:2px;
+  font-family:inherit;
+}
+#nav button:hover{background:rgba(255,255,255,.10); color:#fff}
+#nav button.active{background:#fff; color:var(--azul); font-weight:600}
+#nav .grp{font-size:10px; letter-spacing:1px; color:#8FB4D0; padding:12px 12px 4px; text-transform:uppercase}
+#sidebar .foot{padding:10px 14px; font-size:10.5px; color:#9DBED8; border-top:1px solid rgba(255,255,255,.15)}
+.main{flex:1; margin-left:262px; min-width:0}
+/* ---------- BARRA SUPERIOR ---------- */
+.topbar{
+  background:var(--card); border-bottom:1px solid var(--line); padding:12px 20px;
+  position:sticky; top:0; z-index:40; box-shadow:0 1px 4px rgba(11,60,107,.05);
+}
+.topbar .ttl{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.topbar h1{font-size:15px; margin:0; color:var(--azul); letter-spacing:.2px}
+.topbar .sub{font-size:11.5px; color:var(--muted); margin:2px 0 0}
+#menuBtn{display:none; background:var(--azul); color:#fff; border:0; border-radius:8px; padding:8px 11px; font-size:16px; cursor:pointer}
+.filters{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; align-items:center}
+.filters select, .filters input[type=text]{
+  font-family:inherit; font-size:12.5px; padding:6px 8px; border:1px solid var(--line);
+  border-radius:7px; background:#fff; color:var(--txt); max-width:230px;
+}
+.filters label.chk{display:flex; align-items:center; gap:5px; font-size:12px; color:var(--muted)}
+.content{padding:20px}
+/* ---------- COMPONENTES ---------- */
+.card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; box-shadow:var(--sombra); margin-bottom:16px}
+.card h3{margin:0 0 12px; font-size:14px; color:var(--azul); display:flex; align-items:center; gap:8px}
+.card h3 .tag{font-size:10px; background:#EAF2FA; color:var(--azul2); padding:2px 7px; border-radius:20px; font-weight:600}
+.grid{display:grid; gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.g4{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.kpi{background:var(--card); border:1px solid var(--line); border-left:4px solid var(--azul3); border-radius:10px; padding:13px 15px; box-shadow:var(--sombra)}
+.kpi .n{font-size:26px; font-weight:700; color:var(--azul); line-height:1.1}
+.kpi .l{font-size:11.5px; color:var(--muted); margin-top:3px; text-transform:uppercase; letter-spacing:.3px}
+table.t{width:100%; border-collapse:collapse; font-size:12.5px}
+table.t th{background:#EDF3FA; color:var(--azul); text-align:left; padding:8px 9px; font-weight:600; border-bottom:2px solid var(--line); position:sticky; top:0}
+table.t td{padding:7px 9px; border-bottom:1px solid #EDF1F6; vertical-align:top}
+table.t tr:hover td{background:#F7FAFD}
+table.t td.num{text-align:right; font-variant-numeric:tabular-nums}
+.scroll{overflow:auto; max-height:460px; border:1px solid var(--line); border-radius:9px}
+.btn{
+  font-family:inherit; font-size:12.5px; padding:7px 13px; border-radius:8px; border:1px solid var(--azul2);
+  background:var(--azul2); color:#fff; cursor:pointer; font-weight:600;
+}
+.btn:hover{background:var(--azul)}
+.btn.sec{background:#fff; color:var(--azul2)}
+.btn.sec:hover{background:#EAF2FA}
+.btn.warn{background:var(--bad); border-color:var(--bad)}
+.btn.sm{padding:4px 9px; font-size:11.5px}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+.empty{padding:34px 20px; text-align:center; color:var(--muted); background:#fff; border:1px dashed var(--line); border-radius:12px; font-size:13px}
+.empty b{color:var(--azul)}
+.chartbox{position:relative; height:280px}
+.chartbox.tall{height:340px}
+.badge{display:inline-block; font-size:10.5px; padding:2px 8px; border-radius:20px; font-weight:600}
+.b-ok{background:#E6F4EA; color:var(--ok)} .b-warn{background:#FDF2E0; color:var(--warn)}
+.b-bad{background:#FBEAE8; color:var(--bad)} .b-info{background:#EAF2FA; color:var(--azul2)}
+.b-gray{background:#EEF1F5; color:var(--muted)}
+.hint{font-size:11.5px; color:var(--muted); margin:6px 0 0}
+.qa{border-left:3px solid var(--azul3); padding:8px 12px; background:#F8FBFE; border-radius:0 8px 8px 0; margin-bottom:8px; font-size:12.5px}
+.qa .who{font-size:11px; color:var(--muted); margin-top:4px}
+.bar{height:8px; background:#E9EFF6; border-radius:6px; overflow:hidden; min-width:80px}
+.bar>i{display:block; height:100%; background:linear-gradient(90deg,var(--azul3),var(--azul4))}
+.row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+.dimtag{font-size:10.5px; color:#fff; background:var(--azul3); padding:2px 8px; border-radius:20px}
+@media(max-width:900px){
+  #sidebar{transform:translateX(-100%); transition:transform .22s}
+  #sidebar.open{transform:translateX(0)}
+  .main{margin-left:0}
+  #menuBtn{display:block}
+  .content{padding:12px}
+  .topbar{padding:10px 12px}
+}
+@media print{
+  #sidebar,.topbar,.noprint{display:none!important}
+  .main{margin-left:0}
+  .card{box-shadow:none; border:1px solid #ccc; break-inside:avoid}
+  body{background:#fff}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside id="sidebar">
+    <div class="brand">
+      <h2>Tablero de Seguimiento y Sistematización de Resultados</h2>
+      <p>PTAFI 3.0 · Encuesta de Acompañamiento Ruta – Cierre del Momento III</p>
+    </div>
+    <nav id="nav"></nav>
+    <div class="foot">Versión local · Los datos se almacenan únicamente en este navegador y dispositivo.</div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="ttl">
+        <button id="menuBtn">☰</button>
+        <div>
+          <h1>TABLERO DE SEGUIMIENTO Y SISTEMATIZACIÓN DE RESULTADOS – PTAFI 3.0</h1>
+          <p class="sub">Encuesta de Acompañamiento Ruta PTAFI 3.0 – Cierre del Momento III</p>
+        </div>
+      </div>
+      <div class="filters" id="filtersBar"></div>
+    </header>
+    <main class="content" id="content"></main>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   0. UTILIDADES
+   ========================================================================= */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const normTxt = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9%]+/g,' ').trim();
+const pct = (a, b) => b ? Math.round((a / b) * 1000) / 10 : 0;
+const fmt = n => new Intl.NumberFormat('es-CO').format(n);
+const slug = s => normTxt(s).replace(/\s+/g,'_').slice(0,60) || 'informe';
+const stamp = () => new Date().toISOString().slice(0,10);
+const hoyLargo = () => new Date().toLocaleString('es-CO',{dateStyle:'long', timeStyle:'short'});
+const uniq = a => Array.from(new Set(a.filter(v => v !== '' && v !== null && v !== undefined)));
+function countBy(arr, fn){
+  const m = new Map();
+  arr.forEach(x => { const k = fn(x); if(k === '' || k === null || k === undefined) return; m.set(k,(m.get(k)||0)+1); });
+  return Array.from(m.entries()).sort((a,b)=> b[1]-a[1] || String(a[0]).localeCompare(String(b[0])));
+}
+
+/* =========================================================================
+   1. ESQUEMA TERRITORIAL Y DE PREGUNTAS
+   ========================================================================= */
+const DEPARTAMENTOS = ['AMAZONAS','ANTIOQUIA','ARAUCA','ATLÁNTICO','BOLÍVAR','BOYACÁ','CALDAS','CAQUETÁ','CASANARE','CAUCA','CESAR','CHOCÓ','CÓRDOBA','CUNDINAMARCA','GUAINÍA','GUAVIARE','HUILA','LA GUAJIRA','MAGDALENA','META','NARIÑO','NORTE DE SANTANDER','PUTUMAYO','QUINDÍO','RISARALDA','SAN ANDRÉS Y PROVIDENCIA','SANTANDER','SUCRE','TOLIMA','VALLE DEL CAUCA','VAUPÉS','VICHADA'];
+
+/* Las 24 microrregiones del formulario original.
+   La correspondencia se deriva ÚNICAMENTE del nombre literal de la microrregión.
+   Cuando el nombre no permite una correspondencia unívoca (EJE CAFETERO, MEDELLÍN)
+   el valor queda vacío y los registros se marcan como PENDIENTES DE CLASIFICACIÓN
+   hasta que el usuario defina la correspondencia en el módulo de administración. */
+const MICRORREGIONES = [
+  {n:'ATLÁNTICO', d:'ATLÁNTICO'},
+  {n:'BOLÍVAR - SAN ANDRÉS', d:'BOLÍVAR / SAN ANDRÉS Y PROVIDENCIA'},
+  {n:'CESAR', d:'CESAR'},
+  {n:'MAGDALENA', d:'MAGDALENA'},
+  {n:'LA GUAJIRA', d:'LA GUAJIRA'},
+  {n:'ANTIOQUIA', d:'ANTIOQUIA'},
+  {n:'CÓRDOBA', d:'CÓRDOBA'},
+  {n:'MEDELLÍN', d:''},
+  {n:'SUCRE', d:'SUCRE'},
+  {n:'EJE CAFETERO', d:''},
+  {n:'SANTANDER', d:'SANTANDER'},
+  {n:'BOYACÁ', d:'BOYACÁ'},
+  {n:'CUNDINAMARCA', d:'CUNDINAMARCA'},
+  {n:'NORTE DE SANTANDER', d:'NORTE DE SANTANDER'},
+  {n:'VALLE DEL CAUCA', d:'VALLE DEL CAUCA'},
+  {n:'CAUCA', d:'CAUCA'},
+  {n:'CHOCÓ', d:'CHOCÓ'},
+  {n:'NARIÑO', d:'NARIÑO'},
+  {n:'PUTUMAYO - AMAZONAS', d:'PUTUMAYO / AMAZONAS'},
+  {n:'ARAUCA - CASANARE', d:'ARAUCA / CASANARE'},
+  {n:'GUAINÍA - GUAVIARE - VAUPÉS - CAQUETÁ', d:'GUAINÍA / GUAVIARE / VAUPÉS / CAQUETÁ'},
+  {n:'HUILA', d:'HUILA'},
+  {n:'TOLIMA', d:'TOLIMA'},
+  {n:'META - VICHADA', d:'META / VICHADA'}
+];
+
+/* Definición de las 40 preguntas (con sub-ítems) y su ubicación en la exportación de Forms */
+const FIELDS = [
+ /* --- metadatos del formulario --- */
+ {k:'f_id',   q:0, dim:0, meta:true, label:'ID del formulario', idx:0,  match:null, type:'text'},
+ {k:'f_ini',  q:0, dim:0, meta:true, label:'Hora de inicio', idx:1,  match:'hora de inicio', type:'text'},
+ {k:'f_fin',  q:0, dim:0, meta:true, label:'Hora de finalización', idx:2, match:'hora de finalizacion', type:'text'},
+ {k:'f_mail', q:0, dim:0, meta:true, label:'Correo de la cuenta del formulario', idx:3, match:'correo electronico', type:'pii'},
+ {k:'f_name', q:0, dim:0, meta:true, label:'Nombre de la cuenta del formulario', idx:4, match:'nombre', type:'pii'},
+
+ /* --- DIMENSIÓN 1 --- */
+ {k:'p1',  q:1,  dim:1, label:'Autorización para el tratamiento de datos personales', short:'Autorización de datos', idx:6,  match:'declaro que he leido', type:'sino'},
+ {k:'p2',  q:2,  dim:1, label:'Nombres completos', short:'Nombres completos', idx:7,  match:'nombres completos', type:'pii'},
+ {k:'p3',  q:3,  dim:1, label:'Correo electrónico', short:'Correo electrónico', idx:8,  match:'electronico2', type:'pii'},
+ {k:'p4',  q:4,  dim:1, label:'Zona', short:'Zona', idx:9,  match:'seleccione la zona', type:'zona'},
+ {k:'p5',  q:5,  dim:1, label:'Microrregión', short:'Microrregión', idx:10, match:'microrregion', type:'text'},
+ {k:'p6',  q:6,  dim:1, label:'Secretaría de Educación', short:'Secretaría', idx:11, match:'secretaria de educacion', type:'text'},
+ {k:'p7',  q:7,  dim:1, label:'Nombre oficial del establecimiento educativo', short:'Establecimiento', idx:12, match:'nombre oficial', type:'text'},
+ {k:'p8',  q:8,  dim:1, label:'Código DANE', short:'Código DANE', idx:13, match:'codigo dane', type:'dane'},
+ {k:'p9',  q:9,  dim:1, label:'Tipo de ubicación territorial', short:'Ubicación', idx:14, match:'tipo de ubicacion', type:'ubicacion'},
+ {k:'p10', q:10, dim:1, label:'Sedes ubicadas en zona de difícil acceso', short:'Difícil acceso', idx:15, match:'dificil acceso', type:'acceso'},
+
+ /* --- DIMENSIÓN 2 --- */
+ {k:'p11', q:11, dim:2, label:'Frecuencia de reunión del equipo dinamizador', short:'Frecuencia equipo dinamizador', idx:16, match:'frecuencia se reunio el equipo', type:'freqEquipo'},
+ {k:'p12', q:12, dim:2, label:'Nivel de avance del PFI-EE', short:'Avance del PFI-EE', idx:17, match:'nivel de avance que alcanzo', type:'pfi'},
+ {k:'p13', q:13, dim:2, label:'Espacios de formación realizados con mayor frecuencia', short:'Espacios de formación', idx:18, match:'espacios de formacion', type:'open'},
+ {k:'p14', q:14, dim:2, label:'Nivel de armonización institucional (PFI-EE, Centros de Interés y procesos institucionales)', short:'Armonización institucional', idx:19, match:'nivel de armonizacion institucional', type:'armonizacion'},
+ {k:'p15a',q:15, dim:2, label:'Armonización curricular con PEI / PEC / PEER / PEICR', short:'Armonización · PEI/PEC', idx:20, match:'segun el tipo de proyecto', type:'scale3'},
+ {k:'p15b',q:15, dim:2, label:'Armonización curricular con el PMI', short:'Armonización · PMI', idx:21, match:'plan de mejoramiento institucional', type:'scale3'},
+ {k:'p15c',q:15, dim:2, label:'Armonización curricular con el SIEE', short:'Armonización · SIEE', idx:22, match:'sistema institucional de evaluacion', type:'scale3'},
+ {k:'p15d',q:15, dim:2, label:'Armonización curricular con el plan de aula', short:'Armonización · Plan de aula', idx:23, match:'plan de aula', type:'scale3'},
+ {k:'p15e',q:15, dim:2, label:'Armonización curricular con el manual de convivencia', short:'Armonización · Manual de convivencia', idx:24, match:'manual de convivencia', type:'scale3'},
+ {k:'p15f',q:15, dim:2, label:'Armonización curricular con proyectos pedagógicos', short:'Armonización · Proyectos pedagógicos', idx:25, match:'proyectos pedagogicos', type:'scale3'},
+ {k:'p15g',q:15, dim:2, label:'Armonización curricular con otro documento o proceso institucional', short:'Armonización · Otro', idx:26, match:'otro documento o proceso', type:'scale3'},
+ {k:'p15h',q:15, dim:2, label:'Armonización curricular con las mallas curriculares', short:'Armonización · Mallas curriculares', idx:27, match:'mallas curriculares', type:'scale3'},
+ {k:'p16', q:16, dim:2, label:'Dificultades o desafíos en la articulación y armonización curricular', short:'Dificultades de articulación', idx:28, match:'dificultades o desafios', type:'open'},
+ {k:'p17', q:17, dim:2, label:'Acciones implementadas para articular los Centros de Interés con el currículo', short:'Acciones de articulación', idx:29, match:'describa brevemente las acciones', type:'open'},
+
+ /* --- DIMENSIÓN 3 --- */
+ {k:'p18', q:18, dim:3, label:'Nivel de implementación de las estrategias de Educación CRESE', short:'Implementación CRESE', idx:30, match:'nivel de implementacion de las estrategias', type:'crese'},
+ {k:'p19a',q:19, dim:3, label:'CRESE · Convivencia pacífica', short:'CRESE · Convivencia pacífica', idx:31, match:'convivencia pacifica', type:'scale3'},
+ {k:'p19b',q:19, dim:3, label:'CRESE · Identidad, diversidad y antirracismo', short:'CRESE · Identidad y diversidad', idx:32, match:'identidad, diversidad', type:'scale3'},
+ {k:'p19c',q:19, dim:3, label:'CRESE · Participación democrática', short:'CRESE · Participación democrática', idx:33, match:'participacion democratica', type:'scale3'},
+ {k:'p19d',q:19, dim:3, label:'CRESE · Educación ambiental para la acción climática', short:'CRESE · Ambiental', idx:34, match:'ambiental para la accion climatica', type:'scale3'},
+ {k:'p19e',q:19, dim:3, label:'CRESE · Paz, reconciliación y memoria histórica', short:'CRESE · Paz y memoria', idx:35, match:'paz, reconciliacion', type:'scale3'},
+ {k:'p19f',q:19, dim:3, label:'CRESE · Derechos Humanos, Sexuales y Reproductivos', short:'CRESE · DHSR', idx:36, match:'derechos humanos, sexuales', type:'scale3'},
+ {k:'p20', q:20, dim:3, label:'Experiencia significativa de Educación CRESE', short:'Experiencia CRESE', idx:37, match:'describa una experiencia significativa', type:'open'},
+
+ /* --- DIMENSIÓN 4 --- */
+ {k:'p21', q:21, dim:4, label:'Frecuencia de reunión de las Comunidades de Aprendizaje (CDA)', short:'Frecuencia CDA', idx:38, match:'frecuencia se reunieron las comunidades', type:'freqCDA'},
+ {k:'p22a',q:22, dim:4, label:'CDA · Reflexión pedagógica sobre las prácticas de aula', short:'CDA · Reflexión pedagógica', idx:39, match:'reflexion pedagogica sobre las practicas', type:'scale3'},
+ {k:'p22b',q:22, dim:4, label:'CDA · Planeación colectiva', short:'CDA · Planeación colectiva', idx:40, match:'planeacion colectiva', type:'scale3'},
+ {k:'p22c',q:22, dim:4, label:'CDA · Diseño o ajuste de estrategias pedagógicas', short:'CDA · Diseño de estrategias', idx:41, match:'diseno o ajuste de estrategias', type:'scale3'},
+ {k:'p22d',q:22, dim:4, label:'CDA · Análisis de evidencias de aprendizaje o participación', short:'CDA · Análisis de evidencias', idx:42, match:'analisis de evidencias', type:'scale3'},
+ {k:'p22e',q:22, dim:4, label:'CDA · Sistematización de experiencias', short:'CDA · Sistematización', idx:43, match:'sistematizacion de experiencias', type:'scale3'},
+ {k:'p22f',q:22, dim:4, label:'CDA · Seguimiento a acuerdos y compromisos', short:'CDA · Seguimiento a acuerdos', idx:44, match:'seguimiento a acuerdos', type:'scale3'},
+ {k:'p22g',q:22, dim:4, label:'CDA · Otra acción', short:'CDA · Otra acción', idx:45, match:'otra accion', type:'scale3'},
+ {k:'p23', q:23, dim:4, label:'Nivel de participación de los docentes en las CDA', short:'Participación docente en CDA', idx:46, match:'nivel de participacion de los docentes', type:'participacion'},
+ {k:'p24', q:24, dim:4, label:'Temas abordados en las CDA', short:'Temas abordados en CDA', idx:47, match:'que temas se abordaron', type:'open'},
+
+ /* --- DIMENSIÓN 5 --- */
+ {k:'p25', q:25, dim:5, label:'Estrategias pedagógicas implementadas', short:'Estrategias implementadas', idx:48, match:'cuales de las siguientes estrategias', type:'multi'},
+ {k:'p26', q:26, dim:5, label:'Descripción de otra estrategia pedagógica', short:'Otra estrategia', idx:49, match:'cual', type:'open'},
+ {k:'p27', q:27, dim:5, label:'Número de Centros de Interés propios', short:'N° CI propios', idx:50, match:'numero de centros de interes propios', type:'number'},
+ {k:'p28', q:28, dim:5, label:'Número de Centros de Interés de ofertas sectoriales e intersectoriales', short:'N° CI sectoriales', idx:51, match:'ofertas sectoriales', type:'number'},
+ {k:'p29', q:29, dim:5, label:'Número de Centros de Interés con acompañamiento del MEN activos en el segundo semestre', short:'N° CI con MEN', idx:52, match:'acompanamiento del men', type:'number'},
+ {k:'p30a',q:30, dim:5, label:'Centros de Interés · Educación física', short:'CI · Educación física', idx:53, match:'educacion fisica', type:'scale4'},
+ {k:'p30b',q:30, dim:5, label:'Centros de Interés · Lectura y escritura', short:'CI · Lectura y escritura', idx:54, match:'lectura y escritura', type:'scale4'},
+ {k:'p30c',q:30, dim:5, label:'Centros de Interés · CRESE', short:'CI · CRESE', idx:55, match:'crese', type:'scale4'},
+ {k:'p30d',q:30, dim:5, label:'Centros de Interés · Ciencia y tecnología', short:'CI · Ciencia y tecnología', idx:56, match:'ciencia y tecnologia', type:'scale4'},
+ {k:'p30e',q:30, dim:5, label:'Centros de Interés · Ambiental', short:'CI · Ambiental', idx:57, match:'ambiental', type:'scale4'},
+ {k:'p30f',q:30, dim:5, label:'Centros de Interés · Emprendimiento', short:'CI · Emprendimiento', idx:58, match:'emprendimiento', type:'scale4'},
+ {k:'p30g',q:30, dim:5, label:'Centros de Interés · Programación', short:'CI · Programación', idx:59, match:'programacion', type:'scale4'},
+ {k:'p30h',q:30, dim:5, label:'Centros de Interés · Bilingüismo', short:'CI · Bilingüismo', idx:60, match:'bilinguismo', type:'scale4'},
+ {k:'p30i',q:30, dim:5, label:'Centros de Interés · Historia', short:'CI · Historia', idx:61, match:'historia', type:'scale4'},
+ {k:'p30j',q:30, dim:5, label:'Centros de Interés · Arte', short:'CI · Arte', idx:62, match:'arte', type:'scale4'},
+ {k:'p31', q:31, dim:5, label:'Descripción de los Centros de Interés propios más consolidados', short:'CI más consolidados', idx:63, match:'describa el o los centros de interes', type:'open'},
+
+ /* --- DIMENSIÓN 6 --- */
+ {k:'p32', q:32, dim:6, label:'Temas abordados con los estudiantes en el marco del acompañamiento pedagógico', short:'Temas abordados con estudiantes', idx:64, match:'describa los temas abordados', type:'open'},
+ {k:'p33', q:33, dim:6, label:'Resultados obtenidos con los estudiantes en el marco del acompañamiento pedagógico', short:'Resultados con estudiantes', idx:65, match:'describa algunos de los resultados', type:'open'},
+
+ /* --- DIMENSIÓN 7 --- */
+ {k:'p34', q:34, dim:7, label:'Desarrollo de procesos de educación propia, etnoeducación o educación intercultural', short:'Educación propia', idx:66, match:'se desarrollan procesos de educacion propia', type:'estado'},
+ {k:'p35', q:35, dim:7, label:'Descripción de las acciones de educación propia', short:'Acciones de educación propia', idx:67, match:'si respondio', type:'open'},
+
+ /* --- DIMENSIÓN 8 --- */
+ {k:'p36', q:36, dim:8, label:'Implementación de la estrategia «Quiero Ser, Quiero Saber»', short:'Quiero Ser, Quiero Saber', idx:68, match:'quiero ser', type:'qsqs'},
+
+ /* --- DIMENSIÓN 9 --- */
+ {k:'p37', q:37, dim:9, label:'Avances más significativos alcanzados durante la implementación del PTAFI 3.0', short:'Avances significativos', idx:69, match:'avances mas significativos', type:'open'},
+ {k:'p38', q:38, dim:9, label:'Principales desafíos en la labor como docente tutor(a)', short:'Desafíos del tutor', idx:70, match:'principales desafios', type:'open'},
+
+ /* --- DIMENSIÓN 10 --- */
+ {k:'p39', q:39, dim:10, label:'El establecimiento presentó afectaciones por el sismo', short:'Afectaciones por sismo', idx:71, match:'afectaciones como consecuencia del sismo', type:'sino'},
+ {k:'p40a',q:40, dim:10, label:'Sismo · Apoyo a la priorización y flexibilización curricular', short:'Sismo · Priorización curricular', idx:72, match:'apoyo a la priorizacion', type:'scale3'},
+ {k:'p40b',q:40, dim:10, label:'Sismo · Fortalecimiento de experiencias de aprendizaje integradas', short:'Sismo · Experiencias integradas', idx:73, match:'fortalecimiento de experiencias de aprendizaje', type:'scale3'},
+ {k:'p40c',q:40, dim:10, label:'Sismo · Articulación de aprendizajes imprescindibles con la formación integral', short:'Sismo · Aprendizajes esenciales', idx:74, match:'articulacion de los aprendizajes imprescindibles', type:'scale3'},
+ {k:'p40d',q:40, dim:10, label:'Sismo · Acogida, bienestar, permanencia y continuidad', short:'Sismo · Acogida y permanencia', idx:75, match:'acompanamiento a los procesos de acogida', type:'scale3'},
+ {k:'p40e',q:40, dim:10, label:'Sismo · Reconstrucción de vínculos, nivelación y recuperación de aprendizajes', short:'Sismo · Vínculos y nivelación', idx:76, match:'reconstruccion de vinculos', type:'scale3'},
+ {k:'p40f',q:40, dim:10, label:'Sismo · Planeación, mediación, evaluación y retroalimentación', short:'Sismo · Evaluación y retroalimentación', idx:77, match:'acompanamiento a los procesos de planeacion', type:'scale3'},
+ {k:'p40g',q:40, dim:10, label:'Sismo · Vínculo entre escuela, familias, territorio y comunidad', short:'Sismo · Escuela y comunidad', idx:78, match:'fortalecimiento del vinculo entre escuela', type:'scale3'}
+];
+
+const DIMS = [
+ {n:1, name:'Identificación y caracterización territorial', qs:[1,2,3,4,5,6,7,8,9,10]},
+ {n:2, name:'Plan de Formación Integral: armonización y articulación curricular', qs:[11,12,13,14,15,16,17]},
+ {n:3, name:'Educación CRESE', qs:[18,19,20]},
+ {n:4, name:'Comunidades de Aprendizaje (CDA)', qs:[21,22,23,24]},
+ {n:5, name:'Estrategias pedagógicas y Centros de Interés', qs:[25,26,27,28,29,30,31]},
+ {n:6, name:'Acompañamiento pedagógico', qs:[32,33]},
+ {n:7, name:'Educación propia', qs:[34,35]},
+ {n:8, name:'Estrategia Quiero Ser, Quiero Saber', qs:[36]},
+ {n:9, name:'Impacto del acompañamiento', qs:[37,38]},
+ {n:10, name:'Acompañamiento a establecimientos afectados por el sismo', qs:[39,40]}
+];
+
+const OPEN_QUESTIONS = ['p13','p16','p17','p20','p24','p26','p31','p32','p33','p35','p37','p38'];
+const SCALE_TYPES = ['scale3','scale4','pfi','crese','armonizacion','freqEquipo','freqCDA','participacion','zona','ubicacion','acceso','sino','estado','qsqs'];
+const QUESTIONS = FIELDS.filter(f => !f.meta);
+const byKey = k => FIELDS.find(f => f.k === k);
+
+/* =========================================================================
+   2. ESTADO Y PERSISTENCIA
+   ========================================================================= */
+const LS = { records:'ptafi_records_v1', terr:'ptafi_territory_v1', set:'ptafi_settings_v1', cats:'ptafi_cats_v1' };
+
+const state = {
+  view:'inicio',
+  records:[],
+  territory:{ micro:{}, secretarias:{} },
+  filters:{ depto:'', micro:'', zona:'', secretaria:'', ee:'' },
+  anon:true,
+  dimSel:2,
+  qual:{ q:'p13', level:'depto', cat:'' },
+  compare:[],
+  preview:null,
+  cats:{}
+};
+
+function saveAll(){
+  try{
+    localStorage.setItem(LS.records, JSON.stringify(state.records));
+    localStorage.setItem(LS.terr, JSON.stringify(state.territory));
+    localStorage.setItem(LS.set, JSON.stringify({anon:state.anon}));
+    localStorage.setItem(LS.cats, JSON.stringify(state.cats));
+  }catch(e){
+    console.warn('No se pudo guardar en localStorage:', e);
+    alert('Atención: el volumen de información supera la capacidad de almacenamiento local del navegador. Los datos permanecen cargados en esta sesión, pero podrían no conservarse al cerrar. Exporte la base consolidada para respaldo.');
+  }
+}
+function loadAll(){
+  try{
+    const r = localStorage.getItem(LS.records); if(r) state.records = JSON.parse(r);
+    const t = localStorage.getItem(LS.terr);   if(t) state.territory = JSON.parse(t);
+    const s = localStorage.getItem(LS.set);    if(s) state.anon = JSON.parse(s).anon !== false;
+    const c = localStorage.getItem(LS.cats);   if(c) state.cats = JSON.parse(c);
+  }catch(e){ console.warn(e); }
+  if(!state.territory.micro || !Object.keys(state.territory.micro).length) state.territory = defaultTerritory();
+  if(!state.territory.secretarias) state.territory.secretarias = {};
+}
+function defaultTerritory(){
+  const micro = {};
+  MICRORREGIONES.forEach(m => {
+    micro[normTxt(m.n)] = { nombre:m.n, depto:m.d, estado: m.d ? 'derivada del nombre' : 'pendiente' };
+  });
+  return { micro, secretarias:{} };
+}
+
+/* =========================================================================
+   3. NORMALIZACIÓN DE RESPUESTAS
+   ========================================================================= */
+function normValue(f, raw){
+  const v = String(raw ?? '').trim();
+  const t = normTxt(v);
+  if(!t) return '';
+  switch(f.type){
+    case 'scale3':
+      if(t.includes('no se desarrolla')) return 'No se desarrolla';
+      if(t.startsWith('alto')) return 'Alto';
+      if(t.startsWith('medio')) return 'Medio';
+      if(t.startsWith('bajo')) return 'Bajo';
+      return v;
+    case 'scale4':
+      if(t.includes('no se desarrolla')) return 'No se desarrolla';
+      if(t.startsWith('alto')) return 'Alto';
+      if(t.startsWith('medio')) return 'Medio';
+      if(t.startsWith('bajo')) return 'Bajo';
+      return v;
+    case 'pfi':
+      if(/^1/.test(t) || t.includes('inicial')) return 'Inicial';
+      if(/^2/.test(t) || t.includes('en desarrollo')) return 'En desarrollo';
+      if(/^3/.test(t) || t.includes('consolidado')) return 'Consolidado';
+      return v;
+    case 'crese':
+      if(t.includes('consolidad')) return 'Consolidado';
+      if(t.includes('en desarrollo')) return 'En desarrollo';
+      if(t.includes('basico')) return 'Básico';
+      if(t.includes('inicial')) return 'Inicial';
+      return v;
+    case 'armonizacion':
+      if(t.includes('consolidad')) return 'Consolidado';
+      if(t.includes('avanzado')) return 'Avanzado';
+      if(t.includes('basico')) return 'Básico';
+      if(t.includes('inicial')) return 'Inicial';
+      return v;
+    case 'freqEquipo':
+      if(t.includes('quincenal')) return 'Quincenal o con mayor frecuencia';
+      if(t.includes('mensual')) return 'Mensual';
+      if(t.includes('ocasional')) return 'Ocasional';
+      return v;
+    case 'freqCDA':
+      if(t.includes('no se realizaron')) return 'No se realizaron reuniones';
+      if(t.includes('quincenal')) return 'Quincenal o con mayor frecuencia';
+      if(t.includes('mensual')) return 'Mensual';
+      if(t.includes('ocasional')) return 'Ocasional';
+      return v;
+    case 'participacion':
+      if(t.startsWith('media alta')) return 'Media alta';
+      if(t.startsWith('media baja')) return 'Media baja';
+      if(t.startsWith('alta')) return 'Alta';
+      if(t.startsWith('baja')) return 'Baja';
+      return v;
+    case 'zona': {
+      const m = v.toUpperCase().match(/[A-E]/); return m ? m[0] : v.toUpperCase();
+    }
+    case 'ubicacion':
+      if(t.includes('rural disperso')) return 'Rural Disperso';
+      if(t.includes('urbano rural')) return 'Urbano Rural';
+      if(t.startsWith('rural')) return 'Rural';
+      if(t.startsWith('urbano')) return 'Urbano';
+      return v;
+    case 'acceso':
+      if(t.startsWith('todas')) return 'Todas las sedes';
+      if(t.startsWith('algunas')) return 'Algunas sedes';
+      if(t.startsWith('ninguna')) return 'Ninguna sede';
+      return v;
+    case 'estado':
+      if(t.includes('no aplica')) return 'No aplica';
+      if(t.startsWith('si')) return 'Sí';
+      if(t.startsWith('no')) return 'No';
+      return v;
+    case 'sino':
+      if(t.startsWith('si')) return 'Sí';
+      if(t.startsWith('no')) return 'No';
+      return v;
+    case 'qsqs':
+      if(t.includes('proceso de planeacion') || t.includes('alistamiento')) return 'En proceso de planeación';
+      if(t.startsWith('si')) return 'Sí';
+      if(t.startsWith('no')) return 'No';
+      return v;
+    case 'number': {
+      const m = v.match(/\d+/); return m ? String(parseInt(m[0],10)) : v;
+    }
+    case 'multi': return v;
+    default: return v;
+  }
+}
+function splitMulti(v){
+  return String(v||'').split(/[,;]|\by\b/).map(s => s.trim()).filter(s => s.length > 2);
+}
+
+/* =========================================================================
+   4. RESOLUCIÓN TERRITORIAL
+   ========================================================================= */
+function resolveDepto(secretaria, micro){
+  const T = state.territory;
+  const ns = normTxt(secretaria), nm = normTxt(micro);
+  const sMap = T.secretarias[ns];
+  if(sMap && sMap.depto) return sMap.depto;
+  const depEq = DEPARTAMENTOS.find(d => normTxt(d) === ns);
+  if(depEq) return depEq.toUpperCase();
+  const mMap = T.micro[nm];
+  if(mMap && mMap.depto) return mMap.depto;
+  return 'PENDIENTE DE CLASIFICACIÓN';
+}
+
+/* =========================================================================
+   5. CONSTRUCCIÓN E IMPORTACIÓN DE REGISTROS
+   ========================================================================= */
+function resolveColumn(f, headers){
+  const n = headers.map(normTxt);
+  if(f.match && n[f.idx] && n[f.idx].includes(f.match)) return f.idx;
+  if(f.match){ const i = n.findIndex(h => h.includes(f.match)); if(i >= 0) return i; }
+  return f.idx;
+}
+
+function buildRecord(cells, headers, i){
+  const rec = { id:'r' + i + '_' + Math.random().toString(36).slice(2,8), vals:{}, norm:{} };
+  FIELDS.forEach(f => {
+    const col = resolveColumn(f, headers);
+    const raw = cells[col];
+    rec.vals[f.k] = (raw === undefined || raw === null) ? '' : String(raw).trim();
+    rec.norm[f.k] = normValue(f, rec.vals[f.k]);
+  });
+  rec.zona       = (rec.vals.p4 || '').toUpperCase().match(/[A-E]/)?.[0] || '';
+  rec.micro      = rec.vals.p5;
+  rec.secretaria = rec.vals.p6;
+  rec.ee         = rec.vals.p7;
+  rec.dane       = (rec.vals.p8 || '').replace(/\D/g,'');
+  rec.depto      = resolveDepto(rec.secretaria, rec.micro);
+  rec.pendiente  = rec.depto === 'PENDIENTE DE CLASIFICACIÓN';
+  rec.daneValido = /^\d{9,13}$/.test(rec.dane);
+  rec.completo   = !!(rec.micro && rec.zona && rec.ee && rec.dane && rec.secretaria && rec.depto !== 'PENDIENTE DE CLASIFICACIÓN');
+  rec.dupKey     = normTxt(rec.dane) + '|' + normTxt(rec.ee);
+  return rec;
+}
+
+function markDuplicates(recs){
+  const seen = new Map();
+  recs.forEach(r => seen.set(r.dupKey, (seen.get(r.dupKey)||0) + 1));
+  recs.forEach(r => r.duplicado = (seen.get(r.dupKey)||0) > 1);
+  return recs;
+}
+
+async function readFile(file){
+  const buf = await file.arrayBuffer();
+  let wb;
+  if(/\.csv$/i.test(file.name)){
+    const txt = new TextDecoder('utf-8').decode(buf);
+    wb = XLSX.read(txt, { type:'string' });
+  } else {
+    wb = XLSX.read(buf, { type:'array' });
+  }
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(ws, { header:1, defval:'', raw:false });
+  let hIdx = rows.findIndex(r =>
+    r.some(c => normTxt(c).includes('microrregion')) &&
+    r.some(c => normTxt(c).includes('dane'))
+  );
+  if(hIdx < 0) hIdx = 0;
+  const headers = (rows[hIdx] || []).map(c => String(c ?? ''));
+  const body = rows.slice(hIdx + 1).filter(r => r.some(c => String(c ?? '').trim() !== ''));
+  return { headers, body };
+}
+
+/* =========================================================================
+   6. FILTROS Y AGREGACIONES
+   ========================================================================= */
+function filtered(){
+  const f = state.filters;
+  return state.records.filter(r => {
+    if(f.depto      && r.depto !== f.depto) return false;
+    if(f.micro      && normTxt(r.micro) !== normTxt(f.micro)) return false;
+    if(f.zona       && r.zona !== f.zona) return false;
+    if(f.secretaria && normTxt(r.secretaria) !== normTxt(f.secretaria)) return false;
+    if(f.ee         && r.dane !== f.ee) return false;
+    return true;
+  });
+}
+function dist(records, key){
+  const f = byKey(key);
+  return countBy(records, r => (f.type === 'open' || f.type === 'pii' || f.type === 'dane') ? '' : r.norm[key]);
+}
+function meanNumeric(records, key){
+  const nums = records.map(r => parseFloat(r.norm[key])).filter(n => !isNaN(n));
+  return nums.length ? Math.round(nums.reduce((a,b)=>a+b,0)/nums.length*10)/10 : null;
+}
+function labelFor(f){ return f.short || f.label; }
+
+/* =========================================================================
+   7. CATEGORIZACIÓN CUALITATIVA (basada en léxico, sin IA externa)
+   ========================================================================= */
+const CATS = [
+  {name:'Armonización y articulación curricular', kw:['armoniz','articul','curricul','pei','pmi','siee','plan de area','malla','plan de estudio']},
+  {name:'Centros de Interés', kw:['centro de interes','centros de interes','ci ','centros interes']},
+  {name:'Educación CRESE y convivencia', kw:['crese','convivencia','socioemocional','paz','mediacion','ciudadan','conflicto','reconciliacion']},
+  {name:'Comunidades de Aprendizaje (CDA)', kw:['cda','comunidad de aprendizaje','comunidades de aprendizaje']},
+  {name:'Formación y acompañamiento docente', kw:['formacion','acompanamiento','tutor','cualificac','asesoria','situado']},
+  {name:'Tiempo, agenda y condiciones institucionales', kw:['tiempo','horario','agenda','sobrecarga','jornada','disponibilidad']},
+  {name:'Recursos, conectividad e infraestructura', kw:['recurso','internet','conectividad','material','equipo','infraestructura','comput']},
+  {name:'Participación y trabajo colaborativo', kw:['participacion','colaborativ','trabajo en equipo','compromiso','liderazgo']},
+  {name:'Lectura, escritura y oralidad', kw:['lectura','escritura','oralidad',' leo ','literac']},
+  {name:'Ambiente, territorio e identidad cultural', kw:['ambient','territorio','cultura','identidad','ancestral','zenu','etnic','intercultural','prae']},
+  {name:'Evaluación y aprendizajes', kw:['evaluacion','aprendizaje','saber','resultados','desempeno','nivelacion']},
+  {name:'Sistematización y seguimiento', kw:['sistematiz','seguimiento','evidencia','registro','document','acta']},
+  {name:'Inclusión y diversidad', kw:['inclusi','diversidad','discapacidad','sordo','diferencial']},
+  {name:'Directivos y gestión institucional', kw:['rector','directivo','coordinador','gestion','secretaria de educacion']},
+  {name:'Familias y comunidad', kw:['familia','padres','comunidad educativa','escuela de padres']}
+];
+function classify(text){
+  const t = ' ' + normTxt(text) + ' ';
+  const hits = [];
+  CATS.forEach(c => { if(c.kw.some(k => t.includes(k))) hits.push(c.name); });
+  return hits;
+}
+function qualitative(records, key){
+  const f = byKey(key);
+  const resps = records
+    .map(r => ({ txt: String(r.vals[key] || '').trim(), rec: r }))
+    .filter(x => x.txt.length > 3);
+  const counts = new Map();
+  const matched = new Map();
+  let sinCat = 0;
+  resps.forEach(x => {
+    const hits = uniq(classify(x.txt));
+    if(!hits.length){ sinCat++; return; }
+    hits.forEach(h => {
+      counts.set(h, (counts.get(h)||0)+1);
+      if(!matched.has(h)) matched.set(h, []);
+      matched.get(h).push(x);
+    });
+  });
+  let list = Array.from(counts.entries()).sort((a,b)=> b[1]-a[1] || String(a[0]).localeCompare(String(b[0])));
+  // Se presentan hasta cinco categorías. Si hay respuestas sin coincidencia,
+  // se reserva un lugar para hacer visible ese grupo y no ocultar respuestas.
+  if(sinCat && list.length >= 5) list = list.slice(0,4);
+  else list = list.slice(0, sinCat ? 4 : 5);
+  const out = list.map(([name, n]) => ({
+    name, n, rel:pct(n,resps.length),
+    recurrencia:pct(n,resps.length)>=40?'Alta':(pct(n,resps.length)>=15?'Media':'Baja'),
+    respuestas:matched.get(name) || []
+  }));
+  if(sinCat > 0){
+    const noCat = resps.filter(x => !classify(x.txt).length);
+    out.push({name:'Otras respuestas / sin categoría identificada',n:sinCat,
+      rel:pct(sinCat,resps.length),
+      recurrencia:pct(sinCat,resps.length)>=40?'Alta':(pct(sinCat,resps.length)>=15?'Media':'Baja'),
+      respuestas:noCat});
+  }
+  return { field:f, total:resps.length, cats:out, respuestas:resps, sinCat };
+}
+
+/* =========================================================================
+   8. GRÁFICOS
+   ========================================================================= */
+const charts = {};
+const PALETTE = ['#0B3C6B','#2E86C1','#5DADE2','#F2A104','#1E8449','#C0392B','#7D3C98','#D68910','#117A65','#B9770E','#34495E','#AF601A'];
+function chart(id, cfg){
+  if(charts[id]){ charts[id].destroy(); }
+  const el = document.getElementById(id);
+  if(!el) return;
+  charts[id] = new Chart(el.getContext('2d'), cfg);
+}
+function barChart(id, labels, data, label, horizontal){
+  if(!labels.length){ return; }
+  chart(id, {
+    type: horizontal ? 'bar' : 'bar',
+    data:{ labels, datasets:[{ label: label || 'Registros', data, backgroundColor: PALETTE[1], borderRadius:5 }] },
+    options:{
+      responsive:true, maintainAspectRatio:false, indexAxis: horizontal ? 'y' : 'x',
+      plugins:{ legend:{ display:false } },
+      scales:{ x:{ beginAtZero:true, ticks:{ precision:0 } }, y:{ beginAtZero:true, ticks:{ precision:0 } } }
+    }
+  });
+}
+function doughnut(id, labels, data){
+  if(!labels.length) return;
+  chart(id, {
+    type:'doughnut',
+    data:{ labels, datasets:[{ data, backgroundColor: PALETTE, borderWidth:2, borderColor:'#fff' }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12, font:{ size:11 } } } } }
+  });
+}
+function stackedChart(id, labels, series){
+  if(!labels.length) return;
+  const colors = ['#1E8449','#2E86C1','#F2A104','#C0392B','#7F8C8D','#7D3C98'];
+  chart(id, {
+    type:'bar',
+    data:{ labels, datasets: series.map((s,i)=>({
+      label:s.label, data:s.data, backgroundColor: colors[i%colors.length], borderRadius:3
+    }))},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'bottom', labels:{ boxWidth:12, font:{size:11} } } },
+      scales:{ x:{ stacked:true }, y:{ stacked:true, beginAtZero:true, ticks:{ precision:0 } } }
+    }
+  });
+}
+
+/* =========================================================================
+   9. NAVEGACIÓN
+   ========================================================================= */
+const MENU = [
+  {grp:'Resumen'},
+  {id:'inicio',      t:'Inicio y resumen nacional'},
+  {id:'territorial', t:'Tablero de seguimiento territorial'},
+  {grp:'Consulta territorial'},
+  {id:'departamento',t:'Consulta por departamento'},
+  {id:'microrregion',t:'Consulta por microrregión'},
+  {id:'zona',        t:'Consulta por zona'},
+  {id:'ee',          t:'Establecimientos educativos'},
+  {grp:'Análisis'},
+  {id:'dimensiones', t:'Análisis por dimensiones'},
+  {id:'cualitativo', t:'Análisis cualitativo'},
+  {id:'comparacion', t:'Comparación territorial'},
+  {grp:'Gestión'},
+  {id:'carga',       t:'Carga y administración'},
+  {id:'informes',    t:'Generación y descarga de informes'},
+  {id:'ayuda',       t:'Ayuda e instrucciones'}
+];
+function renderNav(){
+  $('#nav').innerHTML = MENU.map(m => m.grp
+    ? `<div class="grp">${esc(m.grp)}</div>`
+    : `<button data-view="${m.id}" class="${state.view===m.id?'active':''}">${esc(m.t)}</button>`
+  ).join('');
+  $$('#nav button').forEach(b => b.onclick = () => {
+    state.view = b.dataset.view;
+    renderNav();
+    render();
+    $('#sidebar').classList.remove('open');
+  });
+}
+
+/* =========================================================================
+   10. BARRA DE FILTROS
+   ========================================================================= */
+function renderFilters(){
+  const base = state.records;
+  const deptos = uniq(base.map(r => r.depto)).sort();
+  const micros = uniq(base.filter(r => !state.filters.depto || r.depto === state.filters.depto).map(r => r.micro)).sort();
+  const zonas  = uniq(base.filter(r => (!state.filters.depto || r.depto === state.filters.depto) &&
+                                      (!state.filters.micro || normTxt(r.micro) === normTxt(state.filters.micro))).map(r => r.zona)).sort();
+  const secs   = uniq(base.filter(r => !state.filters.micro || normTxt(r.micro) === normTxt(state.filters.micro)).map(r => r.secretaria)).sort();
+  const ees    = base.filter(r =>
+      (!state.filters.depto || r.depto === state.filters.depto) &&
+      (!state.filters.micro || normTxt(r.micro) === normTxt(state.filters.micro)) &&
+      (!state.filters.zona || r.zona === state.filters.zona) &&
+      (!state.filters.secretaria || normTxt(r.secretaria) === normTxt(state.filters.secretaria))
+  ).sort((a,b)=> a.ee.localeCompare(b.ee));
+
+  const opt = (arr, cur, ph) => `<option value="">${ph}</option>` +
+    arr.map(v => `<option value="${esc(v)}" ${String(cur)===String(v)?'selected':''}>${esc(v)}</option>`).join('');
+
+  $('#filtersBar').innerHTML = `
+    <select id="fDepto">${opt(deptos, state.filters.depto, 'Departamento (todos)')}</select>
+    <select id="fMicro">${opt(micros, state.filters.micro, 'Microrregión (todas)')}</select>
+    <select id="fZona">${opt(zonas, state.filters.zona, 'Zona (todas)')}</select>
+    <select id="fSec">${opt(secs, state.filters.secretaria, 'Secretaría (todas)')}</select>
+    <select id="fEE" style="max-width:290px">${opt(ees.map(r=>r.dane+'|'+r.ee), state.filters.ee ? state.filters.ee+'|'+(ees.find(r=>r.dane===state.filters.ee)?.ee||'') : '', 'Establecimiento (todos)')}</select>
+    <label class="chk"><input type="checkbox" id="fAnon" ${state.anon?'checked':''}> Anonimizar datos personales</label>
+    <button class="btn sec sm" id="fReset">Restablecer</button>
+    <span class="badge b-info" id="fCount">${filtered().length} registros</span>
+  `;
+  $('#fDepto').onchange = e => { state.filters.depto = e.target.value; state.filters.micro=''; state.filters.zona=''; state.filters.secretaria=''; state.filters.ee=''; render(); };
+  $('#fMicro').onchange = e => { state.filters.micro = e.target.value; state.filters.zona=''; state.filters.secretaria=''; state.filters.ee=''; render(); };
+  $('#fZona').onchange  = e => { state.filters.zona = e.target.value; state.filters.ee=''; render(); };
+  $('#fSec').onchange   = e => { state.filters.secretaria = e.target.value; state.filters.ee=''; render(); };
+  $('#fEE').onchange    = e => { state.filters.ee = (e.target.value||'').split('|')[0]; render(); };
+  $('#fAnon').onchange  = e => { state.anon = e.target.checked; saveAll(); render(); };
+  $('#fReset').onclick  = () => { state.filters = {depto:'',micro:'',zona:'',secretaria:'',ee:''}; render(); };
+}
+
+/* =========================================================================
+   11. VISTAS
+   ========================================================================= */
+const VIEWS = {};
+const AFTER = {};
+
+const emptyState = (msg) => `<div class="empty"><b>Sin información disponible.</b><br>${esc(msg)}</div>`;
+
+/* ---------- 11.1 INICIO ---------- */
+VIEWS.inicio = () => {
+  const R = filtered();
+  if(!state.records.length){
+    return `<div class="card"><h3>Resumen nacional</h3>
+      ${emptyState('No se ha cargado ninguna base de datos. Diríjase al módulo «Carga y administración» e importe el archivo Excel o CSV exportado de Microsoft Forms.')}
+      <div class="row" style="margin-top:14px"><button class="btn" onclick="go('carga')">Ir a Carga y administración</button></div>
+    </div>`;
+  }
+  const ees = uniq(R.map(r=>r.dane)).length;
+  const deptos = uniq(R.map(r=>r.depto)).length;
+  const micros = uniq(R.map(r=>r.micro)).length;
+  const zonas  = uniq(R.map(r=>r.zona)).length;
+  const comp   = R.filter(r=>r.completo).length;
+  const incom  = R.length - comp;
+
+  return `
+  <div class="grid g4" style="margin-bottom:16px">
+    <div class="kpi"><div class="n">${fmt(R.length)}</div><div class="l">Encuestas recibidas</div></div>
+    <div class="kpi" style="border-left-color:#1E8449"><div class="n">${fmt(ees)}</div><div class="l">Establecimientos únicos</div></div>
+    <div class="kpi" style="border-left-color:#F2A104"><div class="n">${fmt(deptos)}</div><div class="l">Departamentos con información</div></div>
+    <div class="kpi" style="border-left-color:#7D3C98"><div class="n">${fmt(micros)}</div><div class="l">Microrregiones con información</div></div>
+    <div class="kpi" style="border-left-color:#5DADE2"><div class="n">${fmt(zonas)}</div><div class="l">Zonas con información</div></div>
+    <div class="kpi" style="border-left-color:#1E8449"><div class="n">${pct(comp,R.length)}%</div><div class="l">Encuestas completas (${comp})</div></div>
+    <div class="kpi" style="border-left-color:#C0392B"><div class="n">${pct(incom,R.length)}%</div><div class="l">Encuestas incompletas (${incom})</div></div>
+    <div class="kpi" style="border-left-color:#D68910"><div class="n">${fmt(R.filter(r=>r.pendiente).length)}</div><div class="l">Pendientes de clasificación territorial</div></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card"><h3>Distribución de encuestas por departamento</h3>
+      <div class="chartbox tall"><canvas id="cDepto"></canvas></div></div>
+    <div class="card"><h3>Distribución de encuestas por microrregión</h3>
+      <div class="chartbox tall"><canvas id="cMicro"></canvas></div></div>
+    <div class="card"><h3>Distribución por zona</h3><div class="chartbox"><canvas id="cZona"></canvas></div></div>
+    <div class="card"><h3>Distribución por tipo de ubicación territorial</h3><div class="chartbox"><canvas id="cUbic"></canvas></div></div>
+  </div>
+
+  <div class="card"><h3>Tabla resumen por departamento</h3>
+    <div class="scroll"><table class="t"><thead><tr>
+      <th>Departamento</th><th class="num">Encuestas</th><th class="num">EE únicos</th>
+      <th class="num">Microrregiones</th><th class="num">Zonas</th><th class="num">% completas</th></tr></thead><tbody>
+      ${countBy(R, r=>r.depto).map(([d,n])=>{
+        const sub = R.filter(r=>r.depto===d);
+        return `<tr><td>${esc(d)}</td><td class="num">${n}</td><td class="num">${uniq(sub.map(r=>r.dane)).length}</td>
+        <td class="num">${uniq(sub.map(r=>r.micro)).length}</td><td class="num">${uniq(sub.map(r=>r.zona)).length}</td>
+        <td class="num">${pct(sub.filter(r=>r.completo).length, sub.length)}%</td></tr>`;
+      }).join('') || `<tr><td colspan="6">Sin información disponible</td></tr>`}
+    </tbody></table></div>
+  </div>`;
+};
+AFTER.inicio = () => {
+  const R = filtered(); if(!R.length) return;
+  const d = countBy(R, r=>r.depto);
+  barChart('cDepto', d.map(x=>x[0]), d.map(x=>x[1]), 'Encuestas', true);
+  const m = countBy(R, r=>r.micro).slice(0,12);
+  barChart('cMicro', m.map(x=>x[0]), m.map(x=>x[1]), 'Encuestas', true);
+  const z = countBy(R, r=>r.zona);
+  doughnut('cZona', z.map(x=>x[0]), z.map(x=>x[1]));
+  const u = countBy(R, r=>r.norm.p9);
+  doughnut('cUbic', u.map(x=>x[0]), u.map(x=>x[1]));
+};
+
+/* ---------- 11.2 TABLERO TERRITORIAL ---------- */
+VIEWS.territorial = () => {
+  const R = filtered();
+  if(!R.length) return `<div class="card"><h3>Tablero de seguimiento territorial</h3>${emptyState('No hay registros que coincidan con los filtros seleccionados.')}</div>`;
+
+  const rows = countBy(R, r=>r.depto).map(([d,n]) => {
+    const sub = R.filter(r=>r.depto===d);
+    return { d, n,
+      ee: uniq(sub.map(r=>r.dane)).length,
+      mi: uniq(sub.map(r=>r.micro)).length,
+      zo: uniq(sub.map(r=>r.zona)).length,
+      co: pct(sub.filter(r=>r.completo).length, sub.length),
+      pfi: dist(sub,'p12'),
+      cda: dist(sub,'p21') };
+  });
+
+  return `
+  <div class="card"><h3>Avance por departamento <span class="tag">${R.length} registros</span></h3>
+    <div class="scroll"><table class="t"><thead><tr>
+      <th>Departamento</th><th class="num">Encuestas</th><th class="num">EE</th><th class="num">Microrregiones</th>
+      <th class="num">Zonas</th><th class="num">% completas</th><th>Nivel PFI-EE predominante</th><th>Frecuencia CDA predominante</th>
+    </tr></thead><tbody>
+    ${rows.map(r=>`<tr>
+      <td><a href="#" onclick="setDepto('${esc(r.d)}');return false;" style="color:#14568F;font-weight:600">${esc(r.d)}</a></td>
+      <td class="num">${r.n}</td><td class="num">${r.ee}</td><td class="num">${r.mi}</td><td class="num">${r.zo}</td>
+      <td class="num">${r.co}%</td>
+      <td>${r.pfi[0] ? esc(r.pfi[0][0]) + ' (' + pct(r.pfi[0][1], r.n) + '%)' : 'Sin información disponible'}</td>
+      <td>${r.cda[0] ? esc(r.cda[0][0]) + ' (' + pct(r.cda[0][1], r.n) + '%)' : 'Sin información disponible'}</td>
+    </tr>`).join('')}
+    </tbody></table></div>
+  </div>
+
+  <div class="card"><h3>Nivel de avance del PFI-EE por departamento</h3>
+    <div class="chartbox tall"><canvas id="cPfiDepto"></canvas></div>
+    <p class="hint">Distribución de las categorías Inicial / En desarrollo / Consolidado (pregunta 12) en cada departamento.</p>
+  </div>
+
+  <div class="grid g2">
+    <div class="card"><h3>Encuestas por microrregión</h3><div class="chartbox tall"><canvas id="cMicro2"></canvas></div></div>
+    <div class="card"><h3>Encuestas por zona</h3><div class="chartbox"><canvas id="cZona2"></canvas></div></div>
+  </div>`;
+};
+AFTER.territorial = () => {
+  const R = filtered(); if(!R.length) return;
+  const deptos = countBy(R, r=>r.depto).map(x=>x[0]);
+  const niveles = ['Inicial','En desarrollo','Consolidado'];
+  const series = niveles.map(nv => ({
+    label: nv,
+    data: deptos.map(d => R.filter(r=>r.depto===d && r.norm.p12===nv).length)
+  }));
+  stackedChart('cPfiDepto', deptos, series);
+  const m = countBy(R, r=>r.micro).slice(0,12);
+  barChart('cMicro2', m.map(x=>x[0]), m.map(x=>x[1]), 'Encuestas', true);
+  const z = countBy(R, r=>r.zona);
+  doughnut('cZona2', z.map(x=>x[0]), z.map(x=>x[1]));
+};
+
+/* ---------- 11.3 CONSULTA POR DEPARTAMENTO ---------- */
+VIEWS.departamento = () => {
+  const R = filtered();
+  if(!R.length) return `<div class="card"><h3>Consulta por departamento</h3>${emptyState('No hay registros que coincidan con los filtros seleccionados.')}</div>`;
+  const deptos = countBy(R, r=>r.depto);
+
+  return `
+  <div class="card"><h3>Departamentos con información</h3>
+    <div class="scroll"><table class="t"><thead><tr>
+      <th>Departamento</th><th class="num">Encuestas</th><th class="num">EE únicos</th><th class="num">Microrregiones</th>
+      <th class="num">Zonas</th><th class="num">Secretarías</th><th>Acciones</th></tr></thead><tbody>
+    ${deptos.map(([d,n])=>{
+      const sub = R.filter(r=>r.depto===d);
+      return `<tr><td>${esc(d)}</td><td class="num">${n}</td>
+        <td class="num">${uniq(sub.map(r=>r.dane)).length}</td>
+        <td class="num">${uniq(sub.map(r=>r.micro)).length}</td>
+        <td class="num">${uniq(sub.map(r=>r.zona)).length}</td>
+        <td class="num">${uniq(sub.map(r=>r.secretaria)).length}</td>
+        <td><button class="btn sm sec" onclick="setDepto('${esc(d)}')">Filtrar</button>
+            <button class="btn sm" onclick="informeRapido('departamento','${esc(d)}')">Informe PDF</button></td></tr>`;
+    }).join('')}
+    </tbody></table></div>
+  </div>
+  <div class="card"><h3>Composición por microrregión y zona (según filtros activos)</h3>
+    <div class="grid g2">
+      <div class="chartbox"><canvas id="cDepMicro"></canvas></div>
+      <div class="chartbox"><canvas id="cDepZona"></canvas></div>
+    </div>
+  </div>`;
+};
+AFTER.departamento = () => {
+  const R = filtered(); if(!R.length) return;
+  const m = countBy(R, r=>r.micro);
+  doughnut('cDepMicro', m.map(x=>x[0]), m.map(x=>x[1]));
+  const z = countBy(R, r=>r.zona);
+  doughnut('cDepZona', z.map(x=>x[0]), z.map(x=>x[1]));
+};
+
+/* ---------- 11.4 CONSULTA POR MICRORREGIÓN ---------- */
+VIEWS.microrregion = () => {
+  const R = filtered();
+  if(!R.length) return `<div class="card"><h3>Consulta por microrregión</h3>${emptyState('No hay registros que coincidan con los filtros seleccionados.')}</div>`;
+  const micros = countBy(R, r=>r.micro);
+
+  return `
+  <div class="card"><h3>Las 24 microrregiones del formulario original <span class="tag">${micros.length} con información</span></h3>
+    <div class="scroll"><table class="t"><thead><tr>
+      <th>Microrregión</th><th>Departamento asociado</th><th class="num">Encuestas</th><th class="num">EE únicos</th>
+      <th class="num">Zonas</th><th class="num">% completas</th><th>Acciones</th></tr></thead><tbody>
+    ${MICRORREGIONES.map(mr => {
+      const sub = R.filter(r => normTxt(r.micro) === normTxt(mr.n));
+      const tmap = state.territory.micro[normTxt(mr.n)];
+      const deptoAsoc = (tmap && tmap.depto) ? tmap.depto : '<span class="badge b-warn">Pendiente de clasificación</span>';
+      return `<tr>
+        <td>${esc(mr.n)}</td>
+        <td>${deptoAsoc}</td>
+        <td class="num">${sub.length}</td>
+        <td class="num">${uniq(sub.map(r=>r.dane)).length}</td>
+        <td class="num">${uniq(sub.map(r=>r.zona)).length}</td>
+        <td class="num">${sub.length ? pct(sub.filter(r=>r.completo).length, sub.length)+'%' : '—'}</td>
+        <td>${sub.length ? `<button class="btn sm sec" onclick="setMicro('${esc(mr.n)}')">Filtrar</button>
+             <button class="btn sm" onclick="informeRapido('microrregion','${esc(mr.n)}')">Informe PDF</button>` : '<span class="badge b-gray">Sin información disponible</span>'}</td>
+      </tr>`;
+    }).join('')}
+    </tbody></table></div>
+    <p class="hint">Las microrregiones no incluidas en el listado pero presentes en la base se muestran en el tablero territorial.</p>
+  </div>
+  <div class="card"><h3>Encuestas por microrregión (filtros activos)</h3>
+    <div class="chartbox tall"><canvas id="cMicroList"></canvas></div></div>`;
+};
+AFTER.microrregion = () => {
+  const R = filtered(); if(!R.length) return;
+  const m = countBy(R, r=>r.micro);
+  barChart('cMicroList', m.map(x=>x[0]), m.map(x=>x[1]), 'Encuestas', true);
+};
+
+/* ---------- 11.5 CONSULTA POR ZONA ---------- */
+VIEWS.zona = () => {
+  const R = filtered();
+  if(!R.length) return `<div class="card"><h3>Consulta por zona</h3>${emptyState('No hay registros que coincidan con los filtros seleccionados.')}</div>`;
+  const zonas = ['A','B','C','D','E'];
+  return `
+  <div class="card"><h3>Distribución por zona</h3>
+    <div class="scroll"><table class="t"><thead><tr>
+      <th>Zona</th><th class="num">Encuestas</th><th class="num">EE únicos</th><th class="num">Microrregiones</th>
+      <th class="num">% completas</th><th>Nivel PFI-EE predominante</th><th>Acciones</th></tr></thead><tbody>
+    ${zonas.map(z => {
+      const sub = R.filter(r=>r.zona===z);
+      const pfi = dist(sub,'p12');
+      return `<tr><td><b>Zona ${z}</b></td><td class="num">${sub.length}</td>
+        <td class="num">${uniq(sub.map(r=>r.dane)).length}</td>
+        <td class="num">${uniq(sub.map(r=>r.micro)).length}</td>
+        <td class="num">${sub.length ? pct(sub.filter(r=>r.completo).length, sub.length)+'%' : '—'}</td>
+        <td>${pfi[0] ? esc(pfi[0][0]) + ' (' + pct(pfi[0][1], sub.length) + '%)' : 'Sin información disponible'}</td>
+        <td>${sub.length ? `<button class="btn sm sec" onclick="setZona('${z}')">Filtrar</button>
+          <button class="btn sm" onclick="informeRapido('zona','${z}')">Informe PDF</button>` : '—'}</td></tr>`;
+    }).join('')}
+    </tbody></table></div>
+  </div>
+  <div class="card"><h3>Composición por zona</h3><div class="chartbox"><canvas id="cZonaFull"></canvas></div></div>`;
+};
+AFTER.zona = () => {
+  const R = filtered(); if(!R.length) return;
+  const z = countBy(R, r=>r.zona);
+  doughnut('cZonaFull', z.map(x=>'Zona '+x[0]), z.map(x=>x[1]));
+};
+
+/* ---------- 11.6 ESTABLECIMIENTOS EDUCATIVOS ---------- */
+VIEWS.ee = () => {
+  const R = filtered();
+  if(!R.length) return `<div class="card"><h3>Establecimientos educativos</h3>${emptyState('No hay registros que coincidan con los filtros seleccionados.')}</div>`;
+  const map = new Map();
+  R.forEach(r => {
+    const k = r.dane || ('SIN-DANE-' + normTxt(r.ee));
+    if(!map.has(k)) map.set(k, { dane:r.dane, ee:r.ee, depto:r.depto, micro:r.micro, zona:r.zona, sec:r.secretaria, n:0, ubic:r.norm.p9, pend:r.pendiente });
+    map.get(k).n++;
+  });
+  const list = Array.from(map.values()).sort((a,b)=> (a.depto||'').localeCompare(b.depto||'') || (a.ee||'').localeCompare(b.ee||''));
+
+  return `
+  <div class="card"><h3>Establecimientos educativos <span class="tag">${list.length} únicos</span></h3>
+    <div class="row noprint" style="margin-bottom:10px">
+      <input type="text" id="eeSearch" placeholder="Buscar por nombre o código DANE…" style="padding:7px 10px;border:1px solid #DCE4EE;border-radius:8px;min-width:280px;font-family:inherit">
+    </div>
+    <div class="scroll"><table class="t" id="eeTable"><thead><tr>
+      <th>Establecimiento educativo</th><th>Código DANE</th><th>Departamento</th><th>Microrregión</th>
+      <th>Zona</th><th>Secretaría</th><th>Tipo de ubicación</th><th class="num">Encuestas</th><th></th></tr></thead><tbody>
+    ${list.map(x=>`<tr>
+      <td>${esc(x.ee || 'Sin nombre registrado')}</td>
+      <td>${esc(x.dane || '—')} ${x.dane && !/^\d{9,13}$/.test(x.dane) ? '<span class="badge b-bad">DANE no válido</span>' : ''}</td>
+      <td>${x.pend ? '<span class="badge b-warn">Pendiente</span>' : esc(x.depto)}</td>
+      <td>${esc(x.micro)}</td><td>${esc(x.zona)}</td><td>${esc(x.sec)}</td><td>${esc(x.ubic)}</td>
+      <td class="num">${x.n}</td>
+      <td><button class="btn sm sec" onclick="verFicha('${esc(x.dane)}','${esc(x.ee).replace(/'/g,'')}')">Ver ficha</button></td>
+    </tr>`).join('')}
+    </tbody></table></div>
+  </div>`;
+};
+AFTER.ee = () => {
+  const inp = $('#eeSearch');
+  if(!inp) return;
+  inp.oninput = () => {
+    const q = normTxt(inp.value);
+    $$('#eeTable tbody tr').forEach(tr => {
+      tr.style.display = normTxt(tr.textContent).includes(q) ? '' : 'none';
+    });
+  };
+};
+
+/* ---------- 11.7 ANÁLISIS POR DIMENSIONES ---------- */
+VIEWS.dimensiones = () => {
+  const R = filtered();
+  if(!R.length) return `<div class="card"><h3>Análisis por dimensiones</h3>${emptyState('No hay registros que coincidan con los filtros seleccionados.')}</div>`;
+  const dim = DIMS.find(d => d.n === state.dimSel) || DIMS[0];
+  const qs = FIELDS.filter(f => f.q && dim.qs.includes(f.q));
+
+  const blocks = qs.map(f => {
+    if(f.type === 'open' || f.type === 'pii' || f.type === 'dane'){
+      const n = R.filter(r => (r.vals[f.k]||'').trim().length > 3).length;
+      return `<div class="card"><h3>P${f.q} · ${esc(f.label)} <span class="tag">pregunta abierta</span></h3>
+        <p class="hint">Respuestas con contenido: <b>${n}</b> de ${R.length} registros (${pct(n,R.length)}%). El análisis de contenido se encuentra en el módulo «Análisis cualitativo».</p></div>`;
+    }
+    const d = dist(R, f.k);
+    const total = d.reduce((a,b)=>a+b[1],0);
+    return `<div class="card"><h3>P${f.q} · ${esc(f.label)}</h3>
+      <div class="scroll" style="max-height:280px"><table class="t"><thead><tr>
+        <th>Categoría</th><th class="num">Frecuencia</th><th class="num">Porcentaje</th><th style="width:32%">Distribución</th></tr></thead><tbody>
+        ${d.length ? d.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="num">${v}</td><td class="num">${pct(v,total)}%</td>
+          <td><div class="bar"><i style="width:${pct(v,total)}%"></i></div></td></tr>`).join('')
+          : `<tr><td colspan="4">Sin información disponible</td></tr>`}
+      </tbody></table></div>
+      <p class="hint">Base de cálculo: ${total} respuestas con dato válido.</p>
+    </div>`;
+  }).join('');
+
+  return `
+  <div class="card noprint"><h3>Seleccione la dimensión a analizar</h3>
+    <div class="row">
+      <select id="dimSel" style="padding:8px 10px;border:1px solid #DCE4EE;border-radius:8px;font-family:inherit;min-width:420px">
+        ${DIMS.map(d=>`<option value="${d.n}" ${d.n===state.dimSel?'selected':''}>Dimensión ${d.n}. ${esc(d.name)}</option>`).join('')}
+      </select>
+      <button class="btn sec" onclick="exportarDimensionExcel()">Descargar dimensión en Excel</button>
+    </div>
+    <p class="hint">Los resultados se presentan por dimensión y por pregunta. No se calcula un índice general de avance del programa.</p>
+  </div>
+  ${blocks}`;
+};
+AFTER.dimensiones = () => {
+  const s = $('#dimSel');
+  if(s) s.onchange = e => { state.dimSel = parseInt(e.target.value,10); render(); };
+};
+
+/* ---------- 11.8 ANÁLISIS CUALITATIVO ---------- */
+VIEWS.cualitativo = () => {
+  const R = filtered();
+  if(!R.length) return `<div class="card"><h3>Análisis cualitativo</h3>${emptyState('No hay registros que coincidan con los filtros seleccionados.')}</div>`;
+  const q = state.qual.q;
+  const level = state.qual.level;
+  const result = qualitative(R, q);
+  const f = byKey(q);
+  const apKey = `${q}|${level}|${state.filters.depto}|${state.filters.micro}|${state.filters.zona}`;
+  const approved = !!state.cats[apKey];
+  const selected = state.qual.cat || '';
+  const chosen = result.cats.find(c=>c.name===selected);
+  const shown = chosen ? chosen.respuestas : result.respuestas;
+  const unitKey = level === 'depto' ? 'depto' : (level === 'micro' ? 'micro' : (level === 'zona' ? 'zona' : null));
+  const synth = unitKey ? countBy(R, r=>r[unitKey]).slice(0,12).map(([u]) => {
+    const sub = R.filter(r => r[unitKey] === u);
+    const qq = qualitative(sub, q);
+    return { u, n:sub.length, top:qq.cats.slice(0,3), total:qq.total };
+  }) : [];
+  return `
+  <div class="card noprint"><h3>Selección de la pregunta abierta</h3>
+    <div class="row">
+      <select id="qSel" style="padding:8px 10px;border:1px solid #DCE4EE;border-radius:8px;font-family:inherit;min-width: min(480px,100%)">
+        ${OPEN_QUESTIONS.map(k=>{const ff=byKey(k); return `<option value="${k}" ${k===q?'selected':''}>P${ff.q} · ${esc(ff.label)}</option>`;}).join('')}
+      </select>
+      <select id="lvlSel" style="padding:8px 10px;border:1px solid #DCE4EE;border-radius:8px;font-family:inherit">
+        <option value="nacional" ${level==='nacional'?'selected':''}>Síntesis nacional</option>
+        <option value="depto" ${level==='depto'?'selected':''}>Síntesis por departamento</option>
+        <option value="micro" ${level==='micro'?'selected':''}>Síntesis por microrregión</option>
+        <option value="zona" ${level==='zona'?'selected':''}>Síntesis por zona</option>
+      </select>
+      <span class="badge ${approved?'b-ok':'b-warn'}">${approved?'Categorías revisadas y aprobadas':'Categorías pendientes de revisión'}</span>
+      <button class="btn sec sm" onclick="aprobarCats('${apKey}')">${approved?'Retirar aprobación':'Aprobar categorías'}</button>
+    </div>
+    <p class="hint">Clasificación automática mediante reglas léxicas transparentes; no utiliza IA externa ni sustituye la validación cualitativa de un equipo investigador. Las categorías se calculan para cada pregunta por separado.</p>
+  </div>
+
+  <div class="grid g3">
+    <div class="kpi"><div class="n">${fmt(R.length)}</div><div class="l">Registros en el filtro actual</div></div>
+    <div class="kpi"><div class="n">${fmt(result.total)}</div><div class="l">Respuestas abiertas con contenido</div></div>
+    <div class="kpi"><div class="n">${fmt(result.cats.length)}</div><div class="l">Categorías identificadas (máximo 5)</div></div>
+  </div>
+
+  <div class="card"><h3>P${f.q} · ${esc(f.label)}</h3>
+    <p class="hint">Frecuencia = número de respuestas que mencionan la categoría. Porcentaje = frecuencia / respuestas con contenido. Una respuesta puede aportar a más de una categoría; por ello, los porcentajes no necesariamente suman 100%.</p>
+    <div class="chartbox"><canvas id="qualChart"></canvas></div>
+    <div class="scroll"><table class="t"><thead><tr>
+      <th>Categoría (seleccione para consultar respuestas)</th><th class="num">Frecuencia</th><th class="num">% sobre respuestas</th><th>Recurrencia</th></tr></thead><tbody>
+      ${result.cats.length ? result.cats.map(c=>`<tr>
+        <td><button class="btn sec sm qualCatBtn" data-cat="${esc(c.name)}" style="text-align:left;white-space:normal">${esc(c.name)}</button></td>
+        <td class="num">${c.n}</td><td class="num">${c.rel}%</td>
+        <td><span class="badge ${c.recurrencia==='Alta'?'b-ok':c.recurrencia==='Media'?'b-warn':'b-gray'}">${c.recurrencia}</span></td>
+      </tr>`).join('') : `<tr><td colspan="4">Sin información disponible</td></tr>`}
+    </tbody></table></div>
+    <p class="hint">Nivel de recurrencia: alto ≥ 40%; medio ≥ 15% y menor de 40%; bajo menor de 15%. Los umbrales se calculan sobre las respuestas con contenido de la pregunta y el territorio seleccionados.</p>
+  </div>
+
+  ${synth.length ? `<div class="card"><h3>Síntesis territorial (${level})</h3>
+    <div class="scroll"><table class="t"><thead><tr><th>Unidad territorial</th><th class="num">Respuestas con contenido</th><th>Categorías predominantes</th></tr></thead><tbody>
+    ${synth.map(s=>`<tr><td>${esc(s.u)}</td><td class="num">${s.total}</td>
+      <td>${s.top.length ? s.top.map(c=>`${esc(c.name)} <span class="badge b-info">${c.n} · ${c.rel}%</span>`).join(' · ') : 'Sin información disponible'}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h3>${chosen ? 'Respuestas asociadas a: '+esc(chosen.name) : 'Respuestas originales'}</h3>
+    ${chosen?'<button class="btn sec sm" id="clearQualCat">Ver todas las respuestas</button>':''}</div>
+    <p class="hint">${chosen?`Se muestran ${shown.length} respuestas que sustentan esta categoría.`:`Se muestran ${shown.length} respuestas con contenido para la pregunta seleccionada.`}</p>
+    <div class="scroll" style="max-height:520px">
+      ${shown.length ? shown.map(x=>`<div class="qa">${esc(x.txt).slice(0,1400)}${x.txt.length>1400?'…':''}
+        <div class="who">${esc(x.rec.ee || 'Establecimiento sin nombre')} · ${esc(x.rec.micro)} · Zona ${esc(x.rec.zona)} · ${esc(x.rec.depto)}</div></div>`).join('')
+        : '<div class="empty">Sin información disponible</div>'}
+    </div>
+  </div>`;
+};
+AFTER.cualitativo = () => {
+  const q = $('#qSel'), l = $('#lvlSel');
+  if(q) q.onchange = e => { state.qual.q = e.target.value; state.qual.cat=''; render(); };
+  if(l) l.onchange = e => { state.qual.level = e.target.value; state.qual.cat=''; render(); };
+  document.querySelectorAll('.qualCatBtn').forEach(b=>b.onclick=()=>{state.qual.cat=b.dataset.cat;render();});
+  const clear = $('#clearQualCat'); if(clear) clear.onclick=()=>{state.qual.cat='';render();};
+  const R = filtered(), result = qualitative(R, state.qual.q);
+  const canvas = $('#qualChart');
+  if(canvas && result.cats.length){
+    chart('qualChart',{type:'bar',data:{labels:result.cats.map(c=>c.name),datasets:[{label:'Respuestas',data:result.cats.map(c=>c.n),backgroundColor:PALETTE.slice(0,result.cats.length),borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.raw} respuestas (${result.cats[c.dataIndex].rel}%)`}}},scales:{x:{beginAtZero:true,ticks:{precision:0}},y:{ticks:{autoSkip:false}}}}});
+  }
+};
+
+/* ---------- 11.9 COMPARACIÓN TERRITORIAL ---------- */
+VIEWS.comparacion = () => {
+  const R = filtered();
+  if(!R.length) return `<div class="card"><h3>Comparación territorial</h3>${emptyState('No hay registros que coincidan con los filtros seleccionados.')}</div>`;
+  const unidades = uniq(R.map(r=>r.micro)).sort();
+  const sel = state.compare.filter(u => unidades.includes(u));
+
+  const metricas = [
+    {k:'encuestas', label:'Encuestas', fn:s=>s.length},
+    {k:'ee',        label:'EE únicos', fn:s=>uniq(s.map(r=>r.dane)).length},
+    {k:'pfi_ini',   label:'PFI-EE Inicial (%)', fn:s=>pct(s.filter(r=>r.norm.p12==='Inicial').length, s.length)},
+    {k:'pfi_des',   label:'PFI-EE En desarrollo (%)', fn:s=>pct(s.filter(r=>r.norm.p12==='En desarrollo').length, s.length)},
+    {k:'pfi_con',   label:'PFI-EE Consolidado (%)', fn:s=>pct(s.filter(r=>r.norm.p12==='Consolidado').length, s.length)},
+    {k:'cda_mens',  label:'CDA mensual o más frecuente (%)', fn:s=>pct(s.filter(r=>['Mensual','Quincenal o con mayor frecuencia'].includes(r.norm.p21)).length, s.length)},
+    {k:'crese_av',  label:'CRESE en desarrollo o consolidado (%)', fn:s=>pct(s.filter(r=>['En desarrollo','Consolidado'].includes(r.norm.p18)).length, s.length)},
+    {k:'ci_prom',   label:'Promedio CI propios', fn:s=>{const m=meanNumeric(s,'p27'); return m===null?'—':m;}},
+    {k:'ci_men',    label:'Promedio CI con MEN', fn:s=>{const m=meanNumeric(s,'p29'); return m===null?'—':m;}},
+    {k:'sismo',     label:'EE afectados por sismo (%)', fn:s=>pct(s.filter(r=>r.norm.p39==='Sí').length, s.length)}
+  ];
+
+  return `
+  <div class="card noprint"><h3>Seleccione dos o más microrregiones para comparar</h3>
+    <div class="row" style="max-height:190px;overflow:auto;display:block">
+      ${unidades.map(u=>`<label class="chk" style="display:inline-flex;margin:4px 12px 4px 0">
+        <input type="checkbox" class="cmpChk" value="${esc(u)}" ${sel.includes(u)?'checked':''}> ${esc(u)}
+      </label>`).join('') || 'Sin información disponible'}
+    </div>
+    <p class="hint">Las comparaciones se calculan con los mismos indicadores y sobre denominadores equivalentes (porcentajes sobre el total de encuestas de cada unidad).</p>
+  </div>
+  ${sel.length ? `
+  <div class="card"><h3>Comparación de indicadores</h3>
+    <div class="scroll"><table class="t"><thead><tr><th>Indicador</th>
+      ${sel.map(u=>`<th class="num">${esc(u)}</th>`).join('')}</tr></thead><tbody>
+      ${metricas.map(m=>`<tr><td>${esc(m.label)}</td>
+        ${sel.map(u=>{const sub=R.filter(r=>r.micro===u); return `<td class="num">${m.fn(sub)}</td>`;}).join('')}</tr>`).join('')}
+    </tbody></table></div>
+  </div>
+  <div class="card"><h3>Distribución del nivel de avance del PFI-EE</h3>
+    <div class="chartbox tall"><canvas id="cCmp"></canvas></div></div>
+  ` : `<div class="card">${emptyState('Seleccione al menos dos microrregiones para realizar la comparación.')}</div>`}`;
+};
+AFTER.comparacion = () => {
+  $$('.cmpChk').forEach(c => c.onchange = () => {
+    state.compare = $$('.cmpChk').filter(x=>x.checked).map(x=>x.value);
+    render();
+  });
+  const sel = state.compare.filter(u => uniq(filtered().map(r=>r.micro)).includes(u));
+  if(sel.length){
+    const niveles = ['Inicial','En desarrollo','Consolidado'];
+    stackedChart('cCmp', sel, niveles.map(nv => ({
+      label: nv,
+      data: sel.map(u => filtered().filter(r=>r.micro===u && r.norm.p12===nv).length)
+    })));
+  }
+};
+
+/* ---------- 11.10 CARGA Y ADMINISTRACIÓN ---------- */
+VIEWS.carga = () => {
+  const p = state.preview;
+  return `
+  <div class="card"><h3>1. Importar archivo de Microsoft Forms</h3>
+    <div class="row">
+      <input type="file" id="fileInp" accept=".xlsx,.xls,.csv" style="font-family:inherit">
+      <label class="chk"><input type="radio" name="modo" value="append" checked> Agregar a la base existente</label>
+      <label class="chk"><input type="radio" name="modo" value="replace"> Reemplazar la base (requiere confirmación)</label>
+    </div>
+    <p class="hint">Formatos admitidos: .xlsx, .xls y .csv exportados de Microsoft Forms. Se reconocen automáticamente las 40 preguntas y sus sub-ítems.</p>
+  </div>
+
+  ${p ? `
+  <div class="card"><h3>2. Vista previa y validación de la importación</h3>
+    <div class="grid g4" style="margin-bottom:14px">
+      <div class="kpi"><div class="n">${p.recs.length}</div><div class="l">Registros detectados</div></div>
+      <div class="kpi" style="border-left-color:#1E8449"><div class="n">${p.recs.filter(r=>r.completo).length}</div><div class="l">Completos</div></div>
+      <div class="kpi" style="border-left-color:#C0392B"><div class="n">${p.recs.filter(r=>!r.completo).length}</div><div class="l">Incompletos</div></div>
+      <div class="kpi" style="border-left-color:#D68910"><div class="n">${p.recs.filter(r=>r.duplicado).length}</div><div class="l">Posibles duplicados</div></div>
+      <div class="kpi" style="border-left-color:#7D3C98"><div class="n">${p.recs.filter(r=>!r.daneValido).length}</div><div class="l">Códigos DANE no válidos</div></div>
+      <div class="kpi" style="border-left-color:#F2A104"><div class="n">${p.recs.filter(r=>r.pendiente).length}</div><div class="l">Pendientes de clasificación territorial</div></div>
+    </div>
+    <div class="scroll" style="max-height:320px"><table class="t"><thead><tr>
+      <th>#</th><th>Establecimiento</th><th>DANE</th><th>Microrregión</th><th>Zona</th><th>Departamento resuelto</th><th>Estado</th></tr></thead><tbody>
+      ${p.recs.slice(0,40).map((r,i)=>`<tr>
+        <td>${i+1}</td><td>${esc(r.ee||'—')}</td><td>${esc(r.dane||'—')}</td><td>${esc(r.micro||'—')}</td>
+        <td>${esc(r.zona||'—')}</td><td>${esc(r.depto)}</td>
+        <td>${r.completo?'<span class="badge b-ok">Completo</span>':'<span class="badge b-warn">Incompleto</span>'}
+            ${r.duplicado?'<span class="badge b-bad">Duplicado</span>':''}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${p.recs.length>40?`<p class="hint">Se muestran los primeros 40 registros de ${p.recs.length}.</p>`:''}
+    <div class="row" style="margin-top:14px">
+      <button class="btn" id="btnConfirm">Confirmar importación</button>
+      <button class="btn sec" id="btnCancel">Cancelar</button>
+    </div>
+  </div>` : ''}
+
+  <div class="card"><h3>3. Base consolidada</h3>
+    <div class="row">
+      <span class="badge b-info">${state.records.length} registros almacenados</span>
+      <button class="btn sec" onclick="descargarBase('xlsx')">Descargar base consolidada (Excel)</button>
+      <button class="btn sec" onclick="descargarBase('csv')">Descargar base consolidada (CSV)</button>
+      <button class="btn warn" id="btnClear">Eliminar todos los registros</button>
+    </div>
+    <p class="hint">La eliminación de registros exige confirmación expresa y no puede deshacerse.</p>
+  </div>
+
+  <div class="card"><h3>4. Correspondencia territorial editable</h3>
+    <p class="hint">La encuesta no contiene una pregunta independiente de departamento. Esta tabla asocia cada microrregión con el departamento o departamentos correspondientes. Las correspondencias derivadas del nombre se marcan como tales; las que no pueden establecerse quedan como <b>pendiente de clasificación</b> y pueden editarse manualmente.</p>
+    <div class="scroll" style="max-height:420px"><table class="t"><thead><tr>
+      <th>Microrregión</th><th>Departamento(s) asociado(s)</th><th>Estado</th><th>Editar</th></tr></thead><tbody>
+      ${MICRORREGIONES.map(mr=>{
+        const key = normTxt(mr.n); const t = state.territory.micro[key] || {depto:'', estado:'pendiente'};
+        return `<tr><td>${esc(mr.n)}</td>
+          <td><input type="text" data-micro="${esc(key)}" value="${esc(t.depto||'')}" placeholder="Sin asignar"
+              style="width:100%;padding:5px 8px;border:1px solid #DCE4EE;border-radius:6px;font-family:inherit;font-size:12px"></td>
+          <td>${t.depto ? `<span class="badge b-ok">${esc(t.estado||'asignada')}</span>` : '<span class="badge b-warn">Pendiente de clasificación</span>'}</td>
+          <td><button class="btn sm sec" onclick="guardarMicro('${esc(key)}')">Guardar</button></td></tr>`;
+      }).join('')}
+    </tbody></table></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sec" onclick="restablecerTerritorio()">Restablecer correspondencias por defecto</button>
+      <button class="btn sec" onclick="recalcularTerritorio()">Recalcular clasificación territorial</button>
+    </div>
+  </div>`;
+};
+AFTER.carga = () => {
+  const inp = $('#fileInp');
+  if(inp) inp.onchange = async e => {
+    const file = e.target.files[0]; if(!file) return;
+    try{
+      const { headers, body } = await readFile(file);
+      const recs = markDuplicates(body.map((cells,i)=>buildRecord(cells, headers, i)));
+      state.preview = { recs, headers, fileName:file.name };
+      render();
+    }catch(err){
+      alert('No fue posible leer el archivo: ' + err.message);
+    }
+  };
+  const bc = $('#btnConfirm');
+  if(bc) bc.onclick = () => {
+    const modo = ($$('input[name=modo]').find(x=>x.checked)||{}).value || 'append';
+    if(modo === 'replace' && !confirm('Esto reemplazará TODA la base actual por los registros importados. ¿Desea continuar?')) return;
+    const nuevos = state.preview.recs;
+    state.records = modo === 'replace' ? nuevos : state.records.concat(nuevos);
+    markDuplicates(state.records);
+    state.preview = null;
+    saveAll();
+    alert('Importación confirmada. Registros en la base: ' + state.records.length);
+    render();
+  };
+  const bcan = $('#btnCancel');
+  if(bcan) bcan.onclick = () => { state.preview = null; render(); };
+  const bcl = $('#btnClear');
+  if(bcl) bcl.onclick = () => {
+    if(!state.records.length) return;
+    if(confirm('¿Eliminar TODOS los registros almacenados? Esta acción no puede deshacerse.') &&
+       confirm('Segunda confirmación: se perderán ' + state.records.length + ' registros. ¿Continuar?')){
+      state.records = []; saveAll(); render();
+    }
+  };
+};
+function guardarMicro(key){
+  const inp = document.querySelector(`input[data-micro="${key}"]`);
+  if(!inp) return;
+  const val = inp.value.trim().toUpperCase();
+  state.territory.micro[key] = { nombre: state.territory.micro[key]?.nombre || key, depto: val, estado: val ? 'asignada manualmente' : 'pendiente' };
+  saveAll(); recalcularTerritorio(); render();
+}
+function restablecerTerritorio(){
+  if(!confirm('Se restablecerán las correspondencias territoriales derivadas del nombre de cada microrregión. ¿Continuar?')) return;
+  state.territory = defaultTerritory(); saveAll(); recalcularTerritorio(); render();
+}
+function recalcularTerritorio(){
+  state.records.forEach(r => {
+    r.depto = resolveDepto(r.secretaria, r.micro);
+    r.pendiente = r.depto === 'PENDIENTE DE CLASIFICACIÓN';
+    r.completo = !!(r.micro && r.zona && r.ee && r.dane && r.secretaria && !r.pendiente);
+  });
+  saveAll();
+}
+
+/* ---------- 11.11 INFORMES ---------- */
+VIEWS.informes = () => {
+  const R = filtered();
+  return `
+  <div class="card"><h3>Generación y descarga de informes</h3>
+    <p class="hint">Los informes se generan exactamente con los registros que cumplen los filtros activos (${R.length} registros). La portada indica la fecha de generación y el número de registros analizados.</p>
+    <div class="row" style="margin-top:12px">
+      <span class="badge b-info">Alcance actual: ${esc(alcanceLabel())}</span>
+    </div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card" style="margin:0"><h3>Informe nacional</h3>
+        <p class="hint">Todas las encuestas cargadas (sin filtros).</p>
+        <button class="btn" onclick="informeNacional('pdf')">Descargar PDF</button>
+        <button class="btn sec" onclick="informeNacional('xlsx')">Excel</button>
+        <button class="btn sec" onclick="informeNacional('csv')">CSV</button></div>
+
+      <div class="card" style="margin:0"><h3>Informe del alcance filtrado</h3>
+        <p class="hint">Departamento / microrregión / zona / establecimiento según los filtros activos.</p>
+        <button class="btn" onclick="informeFiltrado('pdf')">Descargar PDF</button>
+        <button class="btn sec" onclick="informeFiltrado('xlsx')">Excel</button>
+        <button class="btn sec" onclick="informeFiltrado('csv')">CSV</button></div>
+
+      <div class="card" style="margin:0"><h3>Informe por microrregión</h3>
+        <p class="hint">Seleccione una microrregión para generar su informe independiente.</p>
+        <select id="repMicro" style="padding:7px 9px;border:1px solid #DCE4EE;border-radius:7px;font-family:inherit;width:100%;margin-bottom:8px">
+          ${uniq(state.records.map(r=>r.micro)).sort().map(m=>`<option>${esc(m)}</option>`).join('') || '<option>Sin información disponible</option>'}
+        </select>
+        <button class="btn" onclick="informeMicroPDF()">Descargar PDF</button></div>
+    </div>
+  </div>
+
+  <div class="card"><h3>Ficha por establecimiento educativo</h3>
+    <div class="row">
+      <select id="repEE" style="padding:7px 9px;border:1px solid #DCE4EE;border-radius:7px;font-family:inherit;min-width:380px">
+        ${uniq(state.records.map(r=>r.dane+'|'+r.ee)).sort().map(v=>{const [d,n]=v.split('|');return `<option value="${esc(d)}">${esc(n)} — ${esc(d)}</option>`;}).join('') || '<option>Sin información disponible</option>'}
+      </select>
+      <button class="btn sec" onclick="verFicha(document.getElementById('repEE').value)">Ver ficha</button>
+      <button class="btn" onclick="fichaPDF(document.getElementById('repEE').value)">Descargar ficha PDF</button>
+    </div>
+  </div>
+
+  <div class="card"><h3>Contenido del informe por microrregión</h3>
+    <ul style="font-size:12.5px;color:#5C6B7A;line-height:1.7;margin:0;padding-left:18px">
+      <li><b>Portada:</b> microrregión, PTAFI 3.0, encuesta de cierre del Momento III y fecha de generación.</li>
+      <li><b>Capítulo 1:</b> caracterización territorial (encuestas, EE únicos, zonas, secretarías, urbano-rural).</li>
+      <li><b>Capítulo 2:</b> resultados por dimensiones.</li>
+      <li><b>Capítulo 3:</b> análisis cuantitativo (frecuencias, porcentajes y resultados por pregunta).</li>
+      <li><b>Capítulo 4:</b> análisis cualitativo (categorías emergentes, recurrencias, respuestas destacadas).</li>
+      <li><b>Capítulo 5:</b> conclusiones derivadas de los datos, sin recomendaciones presentadas como resultados.</li>
+    </ul>
+  </div>`;
+};
+AFTER.informes = () => {};
+
+/* ---------- 11.12 AYUDA ---------- */
+VIEWS.ayuda = () => `
+  <div class="card"><h3>Instrucciones de uso</h3>
+    <ol style="font-size:13px;line-height:1.85;color:#33414F;padding-left:18px;margin:0">
+      <li><b>Cargar la base:</b> vaya a «Carga y administración», seleccione el archivo .xlsx o .csv exportado de Microsoft Forms y elija «Agregar» o «Reemplazar».</li>
+      <li><b>Revisar la vista previa:</b> verifique el número de registros, completos, incompletos, duplicados, DANE no válidos y pendientes de clasificación territorial.</li>
+      <li><b>Confirmar la importación:</b> pulse «Confirmar importación». Los datos quedan almacenados en este navegador y dispositivo.</li>
+      <li><b>Ajustar la correspondencia territorial:</b> en el módulo de carga, edite la tabla de microrregiones cuando sea necesario y pulse «Recalcular clasificación territorial».</li>
+      <li><b>Navegar y filtrar:</b> use la barra superior (departamento, microrregión, zona, secretaría, establecimiento) para actualizar todos los tableros y tablas.</li>
+      <li><b>Analizar:</b> consulte «Análisis por dimensiones» y «Análisis cualitativo» para las respuestas abiertas.</li>
+      <li><b>Descargar informes:</b> en «Generación y descarga de informes» obtenga PDF, Excel o CSV del alcance seleccionado.</li>
+    </ol>
+  </div>
+  <div class="card"><h3>Protección de datos personales</h3>
+    <p class="hint">La aplicación oculta nombres y correos electrónicos por defecto. El control «Anonimizar datos personales» de la barra superior permite alternar la visualización; al desactivarlo, la información identificable se muestra únicamente en pantalla y nunca se incluye en los informes descargados.</p>
+  </div>
+  <div class="card"><h3>Alcance técnico</h3>
+    <p class="hint">Esta versión funciona íntegramente en el navegador. La información se conserva en el almacenamiento local del mismo navegador y dispositivo; <b>no se sincroniza entre usuarios ni entre equipos</b>. Para trabajo colaborativo se requiere una base de datos centralizada con autenticación, prevista como evolución de la arquitectura.</p>
+  </div>`;
+
+/* =========================================================================
+   12. FICHA POR ESTABLECIMIENTO
+   ========================================================================= */
+function verFicha(dane, nombre){
+  const recs = state.records.filter(r => r.dane === dane || (nombre && normTxt(r.ee) === normTxt(nombre)));
+  if(!recs.length){ alert('Sin información disponible para el establecimiento seleccionado.'); return; }
+  const r0 = recs[0];
+  const bloques = DIMS.map(d => {
+    const qs = FIELDS.filter(f => f.q && d.qs.includes(f.q));
+    return `<div class="card"><h3>Dimensión ${d.n}. ${esc(d.name)}</h3>
+      ${qs.map(f => {
+        const v = recs.map(r => r.vals[f.k]).filter(v => v && v.trim());
+        const val = v.length ? esc(v[0]).slice(0,2000) : '<span class="badge b-gray">Sin dato</span>';
+        return `<div class="qa"><b>P${f.q} · ${esc(f.label)}</b><div style="margin-top:4px">${val}</div></div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+
+  state.view = 'ficha';
+  $('#content').innerHTML = `
+    <div class="card noprint"><div class="row">
+      <button class="btn sec" onclick="go('ee')">← Volver</button>
+      <button class="btn" onclick="window.print()">Imprimir ficha</button>
+      <button class="btn" onclick="fichaPDF('${esc(dane)}')">Descargar PDF</button>
+    </div></div>
+    <div class="card"><h3>${esc(r0.ee || 'Establecimiento sin nombre')}</h3>
+      <div class="grid g4">
+        <div><div class="hint">Código DANE</div><b>${esc(r0.dane || '—')}</b></div>
+        <div><div class="hint">Departamento</div><b>${esc(r0.depto)}</b></div>
+        <div><div class="hint">Secretaría de Educación</div><b>${esc(r0.secretaria)}</b></div>
+        <div><div class="hint">Microrregión</div><b>${esc(r0.micro)}</b></div>
+        <div><div class="hint">Zona</div><b>${esc(r0.zona)}</b></div>
+        <div><div class="hint">Tipo de ubicación</div><b>${esc(r0.norm.p9)}</b></div>
+        <div><div class="hint">Encuestas registradas</div><b>${recs.length}</b></div>
+        <div><div class="hint">Estado</div><b>${r0.completo ? 'Completa' : 'Incompleta'}</b></div>
+      </div>
+    </div>
+    ${bloques}`;
+  window.scrollTo(0,0);
+}
+
+/* =========================================================================
+   13. EXPORTACIONES
+   ========================================================================= */
+function stampFile(){ return new Date().toISOString().slice(0,19).replace(/[:T]/g,'-'); }
+
+function descargarBase(formato){
+  if(!state.records.length){ alert('No hay registros almacenados.'); return; }
+  if(formato === 'xlsx'){
+    const head = FIELDS.map(f=>f.label).concat(['Departamento resuelto','Estado de completitud']);
+    const rows = state.records.map(r => FIELDS.map(f=>r.vals[f.k]||'').concat([r.depto, r.completo?'Completa':'Incompleta']));
+    const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Base consolidada');
+    XLSX.writeFile(wb, `PTAFI_BaseConsolidada_${stampFile()}.xlsx`);
+  } else {
+    const head = FIELDS.map(f=>f.label).concat(['Departamento resuelto']);
+    const lines = [head.map(csvCell).join(',')];
+    state.records.forEach(r => lines.push(FIELDS.map(f=>csvCell(r.vals[f.k]||'')).concat([csvCell(r.depto)]).join(',')));
+    downloadText(lines.join('\n'), `PTAFI_BaseConsolidada_${stampFile()}.csv`);
+  }
+}
+function csvCell(v){ return '"' + String(v ?? '').replace(/"/g,'""').replace(/\r?\n/g,' ') + '"'; }
+function downloadText(txt, name){
+  const blob = new Blob(['\ufeff' + txt], { type:'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+function exportarDimensionExcel(){
+  const dim = DIMS.find(d => d.n === state.dimSel);
+  const R = filtered();
+  const aoa = [['Dimensión', dim.n + '. ' + dim.name], []];
+  FIELDS.filter(f => f.q && dim.qs.includes(f.q)).forEach(f => {
+    aoa.push([`P${f.q} · ${f.label}`]);
+    if(f.type === 'open' || f.type === 'pii' || f.type === 'dane'){
+      aoa.push(['Pregunta abierta — respuestas con contenido', R.filter(r=>(r.vals[f.k]||'').trim().length>3).length]);
+    } else {
+      aoa.push(['Categoría','Frecuencia','Porcentaje']);
+      const d = dist(R, f.k); const tot = d.reduce((a,b)=>a+b[1],0);
+      d.forEach(([k,v]) => aoa.push([k, v, pct(v,tot)+'%']));
+    }
+    aoa.push([]);
+  });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), ('Dim' + dim.n).slice(0,31));
+  XLSX.writeFile(wb, `PTAFI_Dimension${dim.n}_${stampFile()}.xlsx`);
+}
+
+function exportarExcel(records, label){
+  const wb = XLSX.utils.book_new();
+  // Registros
+  const head = FIELDS.filter(f => !(f.type === 'pii')).map(f=>f.label)
+    .concat(['Departamento resuelto','Microrregión','Zona','Estado']);
+  const rows = records.map(r => FIELDS.filter(f => !(f.type === 'pii')).map(f=>r.vals[f.k]||'')
+    .concat([r.depto, r.micro, r.zona, r.completo?'Completa':'Incompleta']));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, ...rows]), 'Registros filtrados');
+
+  // Resumen territorial
+  const res = [['Indicador','Valor'],
+    ['Informe', label],
+    ['Fecha de generación', hoyLargo()],
+    ['Registros analizados', records.length],
+    ['Establecimientos únicos', uniq(records.map(r=>r.dane)).length],
+    ['Departamentos', uniq(records.map(r=>r.depto)).length],
+    ['Microrregiones', uniq(records.map(r=>r.micro)).length],
+    ['Zonas', uniq(records.map(r=>r.zona)).length]];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(res), 'Resumen');
+
+  // Una hoja por dimensión
+  DIMS.forEach(d => {
+    const aoa = [[`Dimensión ${d.n}. ${d.name}`], []];
+    FIELDS.filter(f => f.q && d.qs.includes(f.q)).forEach(f => {
+      aoa.push([`P${f.q} · ${f.label}`]);
+      if(f.type === 'open' || f.type === 'pii' || f.type === 'dane'){
+        aoa.push(['Pregunta abierta — respuestas con contenido', records.filter(r=>(r.vals[f.k]||'').trim().length>3).length]);
+      } else {
+        aoa.push(['Categoría','Frecuencia','Porcentaje']);
+        const dd = dist(records, f.k); const tot = dd.reduce((a,b)=>a+b[1],0);
+        dd.forEach(([k,v]) => aoa.push([k, v, pct(v,tot)+'%']));
+      }
+      aoa.push([]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), ('Dim' + d.n + '_' + d.name).slice(0,31));
+  });
+
+  // Cualitativo
+  const aoaQ = [['Pregunta','Categoría emergente','Frecuencia de respuestas','Respuestas con contenido (denominador)','Porcentaje','Nivel de recurrencia']];
+  OPEN_QUESTIONS.forEach(k => {
+    const q = qualitative(records, k);
+    q.cats.forEach(c => aoaQ.push([`P${byKey(k).q} · ${byKey(k).label}`, c.name, c.n, q.total, c.rel+'%', c.recurrencia]));
+  });
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaQ), 'Cualitativo');
+
+  XLSX.writeFile(wb, `PTAFI_${slug(label)}_${stampFile()}.xlsx`);
+}
+
+function exportarCSV(records, label){
+  const head = FIELDS.map(f=>f.label).concat(['Departamento resuelto']);
+  const lines = ['Informe: ' + label, 'Fecha de generación: ' + hoyLargo(), 'Registros analizados: ' + records.length, '',
+                 head.map(csvCell).join(',')];
+  records.forEach(r => lines.push(FIELDS.map(f=>csvCell(r.vals[f.k]||'')).concat([csvCell(r.depto)]).join(',')));
+  downloadText(lines.join('\n'), `PTAFI_${slug(label)}_${stampFile()}.csv`);
+}
+
+/* =========================================================================
+   14. GENERACIÓN DE INFORME PDF
+   ========================================================================= */
+function conclusions(records){
+  const out = [];
+  const n = records.length;
+  out.push(`El presente informe se elaboró con ${n} registro(s) de la Encuesta de Acompañamiento Ruta PTAFI 3.0 – Cierre del Momento III, correspondientes a ${uniq(records.map(r=>r.dane)).length} establecimiento(s) educativo(s) de ${uniq(records.map(r=>r.depto)).length} departamento(s) y ${uniq(records.map(r=>r.micro)).length} microrregión(es).`);
+
+  const pfi = dist(records,'p12');
+  if(pfi.length) out.push(`En el nivel de avance del PFI-EE, la categoría más frecuente es «${pfi[0][0]}» con ${pfi[0][1]} registro(s) (${pct(pfi[0][1],n)}% del total analizado).`);
+
+  const ar = dist(records,'p14');
+  if(ar.length) out.push(`Respecto del nivel de armonización institucional entre el PFI-EE, los Centros de Interés y los procesos institucionales, predomina la categoría «${ar[0][0]}» con ${ar[0][1]} registro(s) (${pct(ar[0][1],n)}%).`);
+
+  const cda = dist(records,'p21');
+  if(cda.length) out.push(`Sobre las Comunidades de Aprendizaje, la frecuencia de reunión más reportada es «${cda[0][0]}» (${cda[0][1]} registros, ${pct(cda[0][1],n)}%).`);
+
+  const cresc = dist(records,'p18');
+  if(cresc.length) out.push(`En Educación CRESE, el nivel de implementación más frecuente es «${cresc[0][0]}» (${cresc[0][1]} registros, ${pct(cresc[0][1],n)}%).`);
+
+  const sismo = records.filter(r=>r.norm.p39 === 'Sí').length;
+  out.push(`Se reportaron ${sismo} establecimiento(s) con afectaciones por el sismo (${pct(sismo,n)}% de los registros analizados).`);
+
+  // Aspectos que requieren fortalecimiento
+  const bajos = [];
+  ['p12','p14','p18','p21','p23'].forEach(k => {
+    const f = byKey(k); const d = dist(records, k); if(!d.length) return;
+    const cats = d.map(x=>x[0]);
+    const catBaja = cats.find(c => /inicial|bajo|baja|ocasional|no se realizaron/i.test(c));
+    if(catBaja){
+      const nB = (d.find(x=>x[0]===catBaja)||[])[1] || 0;
+      if(pct(nB, n) >= 20) bajos.push(`${labelFor(f)}: «${catBaja}» (${nB} registros, ${pct(nB,n)}%)`);
+    }
+  });
+  return { textos: out, fortalecer: bajos };
+}
+
+function generarPDF(records, label, filename){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit:'pt', format:'a4' });
+  const W = doc.internal.pageSize.getWidth();
+  const H = doc.internal.pageSize.getHeight();
+  const M = 42;
+  const AZUL = [11,60,107], AZUL2 = [46,134,193], GRIS = [92,107,122];
+  const fecha = hoyLargo();
+
+  /* ---------- PORTADA ---------- */
+  doc.setFillColor(...AZUL); doc.rect(0, 0, W, H, 'F');
+  doc.setFillColor(242,161,4); doc.rect(0, H-16, W, 16, 'F');
+  doc.setTextColor(255,255,255); doc.setFont('helvetica','bold');
+  doc.setFontSize(11); doc.text('PTAFI 3.0', M, 150);
+  doc.setFontSize(24);
+  doc.text(doc.splitTextToSize(label, W - 2*M), M, 190);
+  doc.setFont('helvetica','normal'); doc.setFontSize(13);
+  doc.text('Encuesta de Acompañamiento Ruta PTAFI 3.0', M, 260);
+  doc.text('Cierre del Momento III', M, 280);
+  doc.setFontSize(10); doc.setTextColor(200,220,240);
+  doc.text('Fecha de generación: ' + fecha, M, H - 90);
+  doc.text('Registros analizados: ' + records.length, M, H - 74);
+  doc.text('Establecimientos educativos únicos: ' + uniq(records.map(r=>r.dane)).length, M, H - 58);
+  doc.setTextColor(160,190,215); doc.setFontSize(8.5);
+  doc.text('Documento generado automáticamente. Los datos personales no se incluyen en este informe.', M, H - 38);
+
+  /* ---------- encabezado de páginas ---------- */
+  let page = 1;
+  const header = () => {
+    doc.setFillColor(...AZUL); doc.rect(0, 0, W, 42, 'F');
+    doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(9);
+    doc.text('PTAFI 3.0 · Informe de resultados · ' + label, M, 26);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8);
+    doc.text('Cierre del Momento III · ' + fecha, W - M, 26, { align:'right' });
+  };
+  const newPage = () => { doc.addPage(); page++; header(); return 60; };
+  const chapter = (t) => {
+    let y = newPage();
+    doc.setTextColor(...AZUL); doc.setFont('helvetica','bold'); doc.setFontSize(14);
+    doc.text(t, M, y + 12);
+    doc.setDrawColor(...AZUL2); doc.setLineWidth(1.2);
+    doc.line(M, y + 20, W - M, y + 20);
+    return y + 40;
+  };
+  const tableOpts = extra => Object.assign({
+    margin:{ left:M, right:M },
+    styles:{ fontSize:7.6, cellPadding:3.5, overflow:'linebreak' },
+    headStyles:{ fillColor:AZUL, textColor:255, fontSize:7.8 },
+    alternateRowStyles:{ fillColor:[244,247,251] },
+    theme:'grid'
+  }, extra || {});
+
+  /* ---------- CAPÍTULO 1 ---------- */
+  let y = chapter('CAPÍTULO 1. CARACTERIZACIÓN TERRITORIAL');
+  doc.setTextColor(...GRIS); doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+  doc.text(`Total de encuestas: ${records.length}`, M, y); y += 16;
+  doc.text(`Total de establecimientos educativos únicos: ${uniq(records.map(r=>r.dane)).length}`, M, y); y += 16;
+  doc.text(`Departamentos: ${uniq(records.map(r=>r.depto)).length} · Microrregiones: ${uniq(records.map(r=>r.micro)).length} · Zonas: ${uniq(records.map(r=>r.zona)).length}`, M, y); y += 24;
+
+  doc.autoTable(tableOpts({
+    startY:y,
+    head:[['Distribución por zona','Registros','Porcentaje']],
+    body: countBy(records, r=>'Zona ' + r.zona).map(([k,v])=>[k, v, pct(v, records.length)+'%'])
+  }));
+  y = doc.lastAutoTable.finalY + 18;
+
+  doc.autoTable(tableOpts({
+    startY:y,
+    head:[['Distribución por Secretaría de Educación','Registros','Porcentaje']],
+    body: countBy(records, r=>r.secretaria).map(([k,v])=>[k, v, pct(v, records.length)+'%'])
+  }));
+  y = doc.lastAutoTable.finalY + 18;
+
+  doc.autoTable(tableOpts({
+    startY:y,
+    head:[['Tipo de ubicación territorial','Registros','Porcentaje']],
+    body: countBy(records, r=>r.norm.p9).map(([k,v])=>[k, v, pct(v, records.length)+'%'])
+  }));
+
+  /* ---------- CAPÍTULO 2 ---------- */
+  y = chapter('CAPÍTULO 2. RESULTADOS POR DIMENSIONES');
+  doc.setTextColor(...GRIS); doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  doc.text('Se presentan los resultados de cada dimensión por separado. No se calcula un índice general de avance del programa.', M, y);
+  y += 18;
+
+  DIMS.forEach(d => {
+    const qs = FIELDS.filter(f => f.q && d.qs.includes(f.q));
+    const abiertas = qs.filter(f => f.type === 'open').length;
+    const cerradas = qs.length - abiertas;
+    doc.autoTable(tableOpts({
+      startY:y,
+      head:[[`Dimensión ${d.n}. ${d.name}`, 'Ítems', 'Cerradas', 'Abiertas']],
+      body:[[`Preguntas ${Math.min(...d.qs)} a ${Math.max(...d.qs)}`, qs.length, cerradas, abiertas]]
+    }));
+    y = doc.lastAutoTable.finalY + 16;
+    if(y > H - 140) y = newPage();
+  });
+
+  /* ---------- CAPÍTULO 3 ---------- */
+  y = chapter('CAPÍTULO 3. ANÁLISIS CUANTITATIVO');
+  doc.setTextColor(...GRIS); doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  doc.text('Tablas de frecuencias y porcentajes por pregunta. Base de cálculo: respuestas con dato válido.', M, y);
+  y += 20;
+
+  FIELDS.filter(f => f.q && !['open','pii','dane','multi'].includes(f.type)).forEach(f => {
+    const dd = dist(records, f.k);
+    if(!dd.length) return;
+    const tot = dd.reduce((a,b)=>a+b[1],0);
+    if(y > H - 150) y = newPage();
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...AZUL);
+    doc.text(`P${f.q} · ${f.label}`.slice(0, 130), M, y);
+    y += 6;
+    doc.autoTable(tableOpts({
+      startY:y,
+      head:[['Categoría','Frecuencia','Porcentaje']],
+      body: dd.map(([k,v])=>[k, v, pct(v,tot)+'%']),
+      styles:{ fontSize:7.4, cellPadding:3 },
+      columnStyles:{ 1:{ halign:'right', cellWidth:70 }, 2:{ halign:'right', cellWidth:70 } }
+    }));
+    y = doc.lastAutoTable.finalY + 16;
+  });
+
+  /* ---------- CAPÍTULO 4 ---------- */
+  y = chapter('CAPÍTULO 4. ANÁLISIS CUALITATIVO');
+  doc.setTextColor(...GRIS); doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  doc.text('Categorías emergentes identificadas sobre las respuestas literales. No se generan citas ni testimonios.', M, y);
+  y += 20;
+
+  const catRows = [];
+  OPEN_QUESTIONS.forEach(k => {
+    const q = qualitative(records, k);
+    q.cats.forEach(c => catRows.push([`P${byKey(k).q}`, byKey(k).short || byKey(k).label, c.name, c.n, c.rel+'%', c.recurrencia]));
+  });
+  if(catRows.length){
+    doc.autoTable(tableOpts({
+      startY:y,
+      head:[['P','Pregunta','Categoría emergente','Frec.','%','Recurrencia']],
+      body:catRows,
+      columnStyles:{ 0:{cellWidth:26}, 3:{halign:'right',cellWidth:36}, 4:{halign:'right',cellWidth:40}, 5:{cellWidth:58} },
+      styles:{ fontSize:7.2, cellPadding:3 }
+    }));
+    y = doc.lastAutoTable.finalY + 18;
+  } else {
+    doc.setTextColor(...GRIS); doc.text('Sin información disponible para el análisis cualitativo.', M, y); y += 20;
+  }
+
+  // Fortalezas / dificultades
+  if(y > H - 180) y = newPage();
+  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...AZUL);
+  doc.text('Dificultades recurrentes reportadas (pregunta 16)', M, y); y += 14;
+  const dif = qualitative(records, 'p16');
+  doc.setFont('helvetica','normal'); doc.setFontSize(8.6); doc.setTextColor(...GRIS);
+  if(dif.cats.length){
+    dif.cats.forEach(c => {
+      const line = `• ${c.name} — ${c.n} mención(es), recurrencia ${c.recurrencia} (${c.rel}% de ${dif.total} respuestas)`;
+      doc.text(doc.splitTextToSize(line, W - 2*M), M, y); y += 13;
+      if(y > H - 70) y = newPage();
+    });
+  } else { doc.text('Sin información disponible.', M, y); y += 14; }
+
+  /* ---------- CAPÍTULO 5 ---------- */
+  y = chapter('CAPÍTULO 5. CONCLUSIONES');
+  const c = conclusions(records);
+  doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(40,50,60);
+  c.textos.forEach(t => {
+    const lines = doc.splitTextToSize('• ' + t, W - 2*M);
+    if(y + lines.length*13 > H - 60) y = newPage();
+    doc.text(lines, M, y); y += lines.length * 13 + 5;
+  });
+  if(c.fortalecer.length){
+    if(y > H - 120) y = newPage();
+    doc.setFont('helvetica','bold'); doc.setTextColor(...AZUL); doc.setFontSize(10);
+    doc.text('Aspectos que requieren fortalecimiento', M, y); y += 15;
+    doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(40,50,60);
+    c.fortalecer.forEach(t => {
+      const lines = doc.splitTextToSize('• ' + t, W - 2*M);
+      if(y + lines.length*12 > H - 60) y = newPage();
+      doc.text(lines, M, y); y += lines.length * 12 + 4;
+    });
+  }
+
+  /* ---------- pie de página ---------- */
+  const total = doc.internal.getNumberOfPages();
+  for(let i=1; i<=total; i++){
+    doc.setPage(i);
+    doc.setFontSize(7.5); doc.setTextColor(140,150,160);
+    doc.text(`Página ${i} de ${total}`, W - M, H - 22, { align:'right' });
+    doc.text('Tablero de Seguimiento y Sistematización de Resultados – PTAFI 3.0', M, H - 22);
+  }
+  doc.save(filename || `PTAFI_${slug(label)}_${stampFile()}.pdf`);
+}
+
+/* ---------- disparadores de informes ---------- */
+function alcanceLabel(){
+  const f = state.filters;
+  if(f.ee){ const r = state.records.find(x=>x.dane===f.ee); return 'Establecimiento: ' + (r?r.ee:f.ee); }
+  if(f.zona && f.micro) return `Microrregión ${f.micro} · Zona ${f.zona}`;
+  if(f.micro) return 'Microrregión ' + f.micro;
+  if(f.depto) return 'Departamento ' + f.depto;
+  if(f.secretaria) return 'Secretaría ' + f.secretaria;
+  return 'Nacional (todos los registros)';
+}
+function informeNacional(fmt){
+  const R = state.records;
+  if(!R.length){ alert('No hay registros cargados.'); return; }
+  if(fmt === 'pdf') generarPDF(R, 'Informe Nacional – Colombia');
+  else if(fmt === 'xlsx') exportarExcel(R, 'Informe Nacional');
+  else exportarCSV(R, 'Informe Nacional');
+}
+function informeFiltrado(fmt){
+  const R = filtered();
+  if(!R.length){ alert('Los filtros activos no arrojan registros.'); return; }
+  const label = 'Informe ' + alcanceLabel();
+  if(fmt === 'pdf') generarPDF(R, label);
+  else if(fmt === 'xlsx') exportarExcel(R, label);
+  else exportarCSV(R, label);
+}
+function informeRapido(tipo, valor){
+  let R, label;
+  if(tipo === 'departamento'){ R = state.records.filter(r=>r.depto===valor); label = 'Informe Departamento ' + valor; }
+  else if(tipo === 'microrregion'){ R = state.records.filter(r=>normTxt(r.micro)===normTxt(valor)); label = 'Informe Microrregión ' + valor; }
+  else if(tipo === 'zona'){ R = state.records.filter(r=>r.zona===valor); label = 'Informe Zona ' + valor; }
+  if(!R || !R.length){ alert('Sin información disponible para ' + valor + '.'); return; }
+  generarPDF(R, label);
+}
+function informeMicroPDF(){
+  const sel = $('#repMicro');
+  if(!sel || !sel.value){ alert('Sin información disponible.'); return; }
+  informeRapido('microrregion', sel.value);
+}
+function fichaPDF(dane){
+  const recs = state.records.filter(r=>r.dane === dane);
+  if(!recs.length){ alert('Sin información disponible.'); return; }
+  generarPDF(recs, 'Ficha de establecimiento educativo – ' + (recs[0].ee || dane));
+}
+
+/* =========================================================================
+   15. UTILIDADES GLOBALES (invocadas desde onclick)
+   ========================================================================= */
+function go(v){ state.view = v; renderNav(); render(); }
+function setDepto(d){ state.filters.depto = d; state.filters.micro=''; state.filters.zona=''; state.filters.secretaria=''; state.filters.ee=''; go('territorial'); }
+function setMicro(m){ state.filters.micro = m; state.filters.zona=''; state.filters.secretaria=''; state.filters.ee=''; go('territorial'); }
+function setZona(z){ state.filters.zona = z; state.filters.ee=''; go('territorial'); }
+function aprobarCats(k){
+  if(state.cats[k]) delete state.cats[k];
+  else state.cats[k] = { aprobado:true, fecha: new Date().toISOString() };
+  saveAll(); render();
+}
+window.go = go; window.setDepto = setDepto; window.setMicro = setMicro; window.setZona = setZona;
+window.aprobarCats = aprobarCats; window.verFicha = verFicha; window.fichaPDF = fichaPDF;
+window.informeRapido = informeRapido; window.informeMicroPDF = informeMicroPDF;
+window.informeNacional = informeNacional; window.informeFiltrado = informeFiltrado;
+window.descargarBase = descargarBase; window.exportarDimensionExcel = exportarDimensionExcel;
+window.guardarMicro = guardarMicro; window.restablecerTerritorio = restablecerTerritorio;
+window.recalcularTerritorio = recalcularTerritorio;
+
+/* =========================================================================
+   16. RENDER PRINCIPAL
+   ========================================================================= */
+function render(){
+  renderFilters();
+  const fn = VIEWS[state.view] || VIEWS.inicio;
+  $('#content').innerHTML = fn();
+  if(AFTER[state.view]) { try{ AFTER[state.view](); }catch(e){ console.warn(e); } }
+  window.scrollTo({ top:0, behavior:'instant' });
+}
+
+/* =========================================================================
+   17. INICIALIZACIÓN
+   ========================================================================= */
+(function init(){
+  loadAll();
+  renderNav();
+  render();
+  $('#menuBtn').onclick = () => $('#sidebar').classList.toggle('open');
+  window.addEventListener('resize', () => {
+    if(window.innerWidth > 900) $('#sidebar').classList.remove('open');
+  });
+})();
+</script>
+</body>
+</html>
